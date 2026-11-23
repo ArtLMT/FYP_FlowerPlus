@@ -33,7 +33,8 @@ export type AddressListState = "loading" | "error" | "empty" | "ready";
  * actions. The backend owns validation, ownership, ordering and which address is the default; after
  * every change the list is re-read so it shows exactly what the server stored.
  */
-export function useAddressBook() {
+/** `accountPhone` pre-fills the phone of a new address; the customer changes it for a gift. */
+export function useAddressBook(accountPhone: string | null = null) {
   const { showToast } = useToast();
   const list = useResource(getAddresses, "addresses");
   const listAction = useAsyncAction();
@@ -61,7 +62,7 @@ export function useAddressBook() {
   }
 
   function openCreate() {
-    if (!formOpen) openForm(null, EMPTY_FORM);
+    if (!formOpen) openForm(null, { ...EMPTY_FORM, phone: accountPhone ?? "" });
   }
 
   // An address saved before GHN areas has no street: its old text is offered as the street line,

@@ -69,6 +69,17 @@ export const resetPassword = (email: string, code: string, newPassword: string) 
 
 export const logout = () => api<void>("/api/auth/logout", { method: "POST" });
 
+/**
+ * The buyer's own contact phone: staff call it to confirm an order (not the gift recipient's), and new
+ * addresses start with it. Null clears it.
+ */
+export const updateMyPhone = (phone: string | null) =>
+  api<AccountUser>("/api/users/me/phone", {
+    method: "PUT",
+    body: { phone },
+    errors: { codes: { VALIDATION_FAILED: "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0." } },
+  });
+
 /** The signed-in account, or null for a guest. */
 export async function getCurrentUser(): Promise<AccountUser | null> {
   try {

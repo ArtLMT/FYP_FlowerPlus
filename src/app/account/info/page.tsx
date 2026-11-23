@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import ModalDialog from "@/components/ui/ModalDialog";
@@ -8,6 +9,8 @@ import { useAccount } from "@/features/account/account-context";
 import { useAddressBook } from "@/features/account/hooks/use-address-book";
 import { useFeedbackToast } from "@/lib/hooks/use-feedback-toast";
 import { hasDeliveryArea, PHONE_HINT } from "@/lib/services/addresses";
+import { updateMyPhone } from "@/lib/services/auth";
+import { asApiError } from "@/lib/api";
 import AreaPicker from "@/features/account/components/AreaPicker";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 
@@ -17,6 +20,66 @@ function AccountRow({ label, value }: { label: string; value: string | null }) {
     <div className="flex justify-between gap-4 border-t border-neutral-border py-[18px]">
       <span className="font-sans text-body-lg text-text-primary">{label}</span>
       <span className="text-right font-sans text-body-lg text-text-secondary">{value || "—"}</span>
+    </div>
+  );
+}
+
+/**
+ * "Số điện thoại" of the account itself: the number the shop calls to confirm an order, so a gift's
+ * recipient is not called. It also starts every new address.
+ */
+function PhoneRow({ phone, onSaved }: { phone: string | null; onSaved: (phone: string | null) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(phone ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const valid = draft === "" || /^0[0-9]{9}$/.test(draft);
+
+  async function save() {
+    if (!valid) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await updateMyPhone(draft === "" ? null : draft);
+      onSaved(saved.phone);
+      setEditing(false);
+    } catch (cause) {
+      setError(asApiError(cause).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!editing) {
+    return (
+      <div className="flex items-center justify-between gap-4 border-t border-neutral-border py-[18px]">
+        <span className="font-sans text-body-lg text-text-primary">Số điện thoại</span>
+        <span className="flex items-center gap-3 text-right font-sans text-body-lg text-text-secondary">
+          {phone || "Chưa có"}
+          <Button type="button" onClick={() => { setDraft(phone ?? ""); setEditing(true); }} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary-deep hover:bg-neutral-surface">{phone ? "Sửa" : "Thêm"}</Button>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="border-t border-neutral-border py-[18px]">
+      <label className="flex flex-col gap-1 text-sm font-semibold text-text-secondary">
+        Số điện thoại
+        <input
+          value={draft}
+          inputMode="numeric"
+          maxLength={10}
+          aria-invalid={!valid}
+          onChange={(event) => setDraft(event.target.value.trim())}
+          className={`rounded-lg border bg-white p-3 font-normal outline-none focus:border-primary ${valid ? "border-neutral-border" : "border-red-500"}`}
+        />
+        <span className={`text-xs font-normal ${valid ? "text-text-secondary" : "text-red-700"}`}>{PHONE_HINT} Cửa hàng gọi số này để xác nhận đơn; số này cũng được điền sẵn khi bạn thêm địa chỉ mới.</span>
+      </label>
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      <div className="mt-3 flex justify-end gap-2">
+        <Button type="button" disabled={saving} onClick={() => setEditing(false)} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Hủy</Button>
+        <Button type="button" disabled={saving || !valid} onClick={() => void save()} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">{saving ? "Đang lưu…" : "Lưu"}</Button>
+      </div>
     </div>
   );
 }
@@ -72,7 +135,9 @@ function AddressField({
  */
 export default function AccountInfoPage() {
   const user = useAccount();
-  const book = useAddressBook();
+  // The account context does not reload, so the saved phone is kept here for the row and new addresses.
+  const [phone, setPhone] = useState(user.phone);
+  const book = useAddressBook(phone);
   useFeedbackToast("error", book.actionError);
 
   return (
@@ -85,7 +150,7 @@ export default function AccountInfoPage() {
         <AccountRow label="Tên đăng nhập" value={user.username} />
         <AccountRow label="Họ và tên" value={user.fullName} />
         <AccountRow label="Email" value={user.email} />
-        <AccountRow label="Số điện thoại" value={user.phone} />
+        <PhoneRow phone={phone} onSaved={setPhone} />
 
         {/* Security card with link to the password-reset screen. */}
         <section className="mt-8 rounded-2xl border border-neutral-border bg-neutral-raised p-5 sm:p-6">
