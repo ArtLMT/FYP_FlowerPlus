@@ -6,7 +6,6 @@ import {
   BarChart,
   CartesianGrid,
   LabelList,
-  Legend,
   Line,
   LineChart,
   ReferenceLine,
@@ -17,7 +16,8 @@ import {
 } from "recharts";
 import Button from "@/components/ui/Button";
 import { useResource } from "@/lib/hooks/use-resource";
-import { getSalesReport, type SalesDay, type SalesReport, type TopProduct } from "@/lib/services/finance";
+import { ChangeNote, daysInRange, loadWithPrevious } from "@/features/admin/sales-compare";
+import type { SalesReport, TopProduct } from "@/lib/services/finance";
 import { addDays, formatCalendarDate, formatVND, shopToday } from "@/lib/utils";
 
 /**
@@ -25,6 +25,7 @@ import { addDays, formatCalendarDate, formatVND, shopToday } from "@/lib/utils";
  * Charts (Recharts): revenue, cost and profit by day on one money axis — grouped columns up to a month
  * (each day is its own total and most days have none), straight lines for longer ranges — and ranked
  * horizontal bars for the best sellers. Every chart has a table view, since colour alone is not enough.
+ * The chart comes first, under its three totals, each compared with the same number of days before.
  */
 
 const INPUT = "min-h-11 rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary";
@@ -84,8 +85,36 @@ function MoneyTooltip({ active, payload, label }: { active?: boolean; payload?: 
   </div>;
 }
 
-function DailyChart({ days }: { days: SalesDay[] }) {
+/** A headline figure above the chart; its colour key doubles as the chart's legend. */
+function Headline({ series, value, before, days, upIsGood, hint }: {
+  series: keyof typeof SERIES;
+  value: number;
+  before: number | undefined;
+  days: number;
+  upIsGood?: boolean;
+  hint?: string;
+}) {
+  return <div className="flex min-w-0 flex-col gap-1">
+    <span className="flex items-center gap-2 text-sm font-bold text-text-primary">
+      <span aria-hidden className="inline-block size-3 rounded-sm" style={{ backgroundColor: SERIES[series].color }} />
+      {SERIES[series].label}
+    </span>
+    <span className={`font-serif text-3xl font-semibold ${value < 0 ? "text-red-800" : "text-text-primary"}`}>{formatVND(value)}</span>
+    <ChangeNote now={value} before={before} days={days} upIsGood={upIsGood} />
+    {hint && <span className="text-xs text-text-secondary">{hint}</span>}
+  </div>;
+}
+
+/**
+ * The first thing on the page (decision record 2026-11-22): the three totals the chart draws, then the
+ * chart itself, in one card, so the answer and its trend are read together.
+ */
+function DailyChart({ report, previous }: { report: SalesReport; previous: SalesReport | null }) {
   const [table, setTable] = useState(false);
+  const days = report.byDay;
+  const t = report.totals;
+  const before = previous?.totals;
+  const length = daysInRange(report.from, report.to);
   const columns = days.length <= MAX_COLUMN_DAYS;
   // Shared by both chart forms. Recharts reads these as direct children, so they are an array, not a component.
   const axes = [
@@ -94,16 +123,20 @@ function DailyChart({ days }: { days: SalesDay[] }) {
     <XAxis key="x" dataKey="date" tickFormatter={shortDate} tick={{ fill: AXIS_TEXT, fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={16} />,
     <YAxis key="y" tickFormatter={compactVND} tick={{ fill: AXIS_TEXT, fontSize: 12 }} tickLine={false} axisLine={false} width={56} />,
     <Tooltip key="tip" content={<MoneyTooltip />} cursor={{ fill: "#F9EEE9", stroke: AXIS_TEXT, strokeWidth: 0 }} wrapperStyle={{ zIndex: 10 }} />,
-    <Legend key="legend" verticalAlign="top" align="left" iconType={columns ? "square" : "plainline"}
-      itemSorter={(item) => SERIES_KEYS.indexOf(item.dataKey as keyof typeof SERIES)}
-      wrapperStyle={{ fontSize: 13, color: "#6B4039", paddingBottom: 8 }} />,
   ];
   return <section className={CARD} aria-labelledby="finance-daily">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h3 id="finance-daily" className="font-serif text-xl text-text-primary">Doanh thu, chi phí và lợi nhuận theo ngày</h3>
-      <ViewToggle table={table} onChange={setTable} />
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h3 id="finance-daily" className="font-serif text-xl text-text-primary">Doanh thu, chi phí và lợi nhuận</h3>
+      {t.completedOrders > 0 && <ViewToggle table={table} onChange={setTable} />}
     </div>
-    {table ? <div className="max-h-96 overflow-auto">
+    <div className="mb-5 grid gap-4 border-b border-neutral-border pb-5 sm:grid-cols-3">
+      <Headline series="revenue" value={t.revenue} before={before?.revenue} days={length} upIsGood hint="Đơn hoàn thành, không gồm phí giao" />
+      <Headline series="materialCost" value={t.materialCost} before={before?.materialCost} days={length} hint="Theo giá nhập của từng lô đã dùng" />
+      <Headline series="profit" value={t.profit} before={before?.profit} days={length} upIsGood
+        hint={t.margin === null ? "Chưa có doanh thu" : `Biên lợi nhuận ${t.margin.toLocaleString("vi-VN")}%`} />
+    </div>
+    {t.completedOrders === 0 ? <p className="py-10 text-center text-text-secondary">Chưa có đơn hoàn thành trong khoảng này.</p>
+      : table ? <div className="max-h-96 overflow-auto">
       <table className="w-full min-w-[560px] text-left text-sm">
         <thead className="sticky top-0 border-b border-neutral-border bg-neutral-canvas text-xs uppercase tracking-wider text-text-muted">
           <tr><th scope="col" className="px-3 py-2">Ngày</th><th scope="col" className="px-3 py-2 text-right">Đơn</th><th scope="col" className="px-3 py-2 text-right">Doanh thu</th><th scope="col" className="px-3 py-2 text-right">Chi phí NL</th><th scope="col" className="px-3 py-2 text-right">Lợi nhuận</th><th scope="col" className="px-3 py-2 text-right">Hao hụt</th></tr>
@@ -185,32 +218,21 @@ function TopProducts({ products }: { products: TopProduct[] }) {
   </section>;
 }
 
-function ReportBody({ report }: { report: SalesReport }) {
+/** Order: headline totals with their chart, then the supporting figures, then best sellers (decision record 2026-11-22). */
+function ReportBody({ report, previous }: { report: SalesReport; previous: SalesReport | null }) {
   const t = report.totals;
-  const empty = t.completedOrders === 0;
   return <div className="space-y-4">
+    <DailyChart report={report} previous={previous} />
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <Tile label="Doanh thu" value={formatVND(t.revenue)} hint="Đơn hoàn thành, không gồm phí giao" />
-      <Tile label="Chi phí nguyên liệu" value={formatVND(t.materialCost)} hint="Theo giá nhập của từng lô đã dùng" />
-      <Tile label="Lợi nhuận" value={formatVND(t.profit)} tone={t.profit < 0 ? "loss" : undefined}
-        hint={t.margin === null ? "Chưa có doanh thu" : `Biên lợi nhuận ${t.margin.toLocaleString("vi-VN")}%`} />
       <Tile label="Đơn hoàn thành" value={String(t.completedOrders)}
         hint={`Giá trị TB ${formatVND(t.averageOrderValue)} · ${t.cancelledOrders} đơn đã hủy`} />
       <Tile label="Hao hụt do hết hạn" value={formatVND(t.expiryWaste)} hint="Hoa còn trong lô đã quá hạn dùng" />
       <Tile label="Lợi nhuận sau hao hụt" value={formatVND(t.profitAfterWaste)} tone={t.profitAfterWaste < 0 ? "loss" : undefined}
         hint="Lợi nhuận trừ hao hụt" />
+      <Tile label="Phí giao (đơn GHN)" value={formatVND(t.shippingResult)} tone={t.shippingResult < 0 ? "loss" : undefined}
+        hint={`Đã thu ${formatVND(t.shippingCollected)} − GHN tính ${formatVND(t.ghnFeesPaid)}; đã tính vào lợi nhuận`} />
     </div>
-    <p className="rounded-lg bg-neutral-surface px-4 py-3 text-sm text-text-secondary">
-      Phí giao đã thu (đơn GHN) {formatVND(t.shippingCollected)} − phí GHN {formatVND(t.ghnFeesPaid)} ={" "}
-      <span className={`font-semibold ${t.shippingResult < 0 ? "text-red-800" : "text-text-primary"}`}>{formatVND(t.shippingResult)}</span>
-      {" "}(đã tính vào lợi nhuận).
-    </p>
-    {empty
-      ? <p className={`${CARD} text-text-secondary`}>Chưa có đơn hoàn thành trong khoảng này.</p>
-      : <>
-        <DailyChart days={report.byDay} />
-        <TopProducts products={report.topProducts} />
-      </>}
+    {t.completedOrders > 0 && <TopProducts products={report.topProducts} />}
   </div>;
 }
 
@@ -219,7 +241,7 @@ export default function FinanceReport() {
   const [from, setFrom] = useState(addDays(today, -29));
   const [to, setTo] = useState(today);
   const invalid = !from || !to || from > to;
-  const report = useResource(() => getSalesReport(from, to), invalid ? null : `finance:${from}:${to}`);
+  const report = useResource(() => loadWithPrevious(from, to), invalid ? null : `finance:${from}:${to}`);
 
   return <div className="space-y-4">
     <section className={`${CARD} flex flex-wrap items-end gap-3`} aria-label="Khoảng thời gian">
@@ -250,7 +272,7 @@ export default function FinanceReport() {
       {report.error.message}{" "}
       <Button type="button" onClick={report.reload} className="font-semibold underline">Thử lại</Button>
     </p>}
-    {report.data && !invalid && <div className={report.loading ? "opacity-60 transition-opacity" : undefined}><ReportBody report={report.data} /></div>}
+    {report.data && !invalid && <div className={report.loading ? "opacity-60 transition-opacity" : undefined}><ReportBody report={report.data.current} previous={report.data.previous} /></div>}
     {!report.data && report.loading && <p className={`${CARD} text-text-secondary`}>Đang tải báo cáo…</p>}
   </div>;
 }
