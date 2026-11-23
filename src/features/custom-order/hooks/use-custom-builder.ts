@@ -2,9 +2,11 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { asApiError, type ApiError } from "@/lib/api";
 import { useResource } from "@/lib/hooks/use-resource";
-import { getAddresses, type AccountAddress } from "@/lib/services/addresses";
+import { getAddresses, hasDeliveryArea, type AccountAddress } from "@/lib/services/addresses";
 import { getCustomOrderOptions, submitCustomOrder, type CustomOrderOptions } from "@/lib/services/custom-orders";
 import type { DeliveryTimeSlot } from "@/lib/services/orders";
+import { quoteCustomShippingFee } from "@/lib/services/shipping";
+import { shippingFeeOf, type ShippingEstimate } from "@/features/custom-order/ShippingFeeRow";
 import { useCart } from "@/features/cart/cart-provider";
 import { openSlots } from "@/features/checkout/checkout-session";
 import { MAX_LINES, useMaterialQuantities } from "@/features/custom-order/hooks/use-material-quantities";
@@ -57,6 +59,19 @@ export function useCustomBuilder() {
   const subtotal = Math.round(chosen.reduce((sum, line) => sum + line.material.sellingPrice * line.quantity, 0));
   const fee = type?.labourFee ?? null;
 
+  const address = addresses.find((candidate) => candidate.id === addressId) ?? null;
+  const addressHasArea = address !== null && hasDeliveryArea(address);
+  // One bouquet to the chosen address. The server quotes GHN again when the request is sent and keeps that fee.
+  const feeQuote = useResource(
+    () => quoteCustomShippingFee(address!.id),
+    addressHasArea ? `custom-shipping-fee-${address!.id}` : null,
+  );
+  const shippingEstimate: ShippingEstimate = address === null ? { state: "no-address" }
+    : !addressHasArea ? { state: "no-area" }
+      : feeQuote.error ? { state: "error", message: feeQuote.error.message }
+        : feeQuote.loading || !feeQuote.data ? { state: "loading" }
+          : { state: "ready", fee: feeQuote.data.shippingFee };
+
   const today = shopToday();
   const slots = date ? openSlots(date) : [];
   const dateValid = !date || date >= today;
@@ -69,7 +84,7 @@ export function useCustomBuilder() {
     ...(addressId === null ? ["Thêm địa chỉ giao hàng"] : []),
     ...(dateValid ? [] : ["Chọn ngày giao từ hôm nay trở đi"]),
   ];
-  const canSubmit = missing.length === 0 && !submitting;
+  const canSubmit = missing.length === 0 && !submitting && shippingEstimate.state !== "loading";
 
   /** Names what the server refused, takes it off the bouquet, and shows the fresh lists. */
   function dropUnavailable(failure: ApiError) {
@@ -114,7 +129,7 @@ export function useCustomBuilder() {
     options,
     addresses,
     addressId,
-    address: addresses.find((address) => address.id === addressId) ?? null,
+    address,
     setAddressId,
     type,
     typeId: type?.id ?? null,
@@ -136,7 +151,9 @@ export function useCustomBuilder() {
     setSlot,
     subtotal,
     fee,
-    estimate: subtotal + (fee ?? 0),
+    /** GHN's fee for the chosen address, fixed when the request is sent (0 for an address without a GHN area). */
+    shippingEstimate,
+    estimate: subtotal + (fee ?? 0) + shippingFeeOf(shippingEstimate),
     missing,
     suspended,
     canSubmit,

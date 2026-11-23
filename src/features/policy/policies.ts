@@ -223,7 +223,8 @@ export const POLICIES: Record<PolicySlug, Policy> = {
         items: [
           "Đơn hàng được giao qua Giao Hàng Nhanh (GHN). Phí giao hàng là phí GHN báo cho kiện hàng của bạn đến địa chỉ đã chọn.",
           "Phí giao hàng hiện ở bước xác nhận, trong \"Tổng cộng\", trước khi bạn đặt hàng, và được thu cùng tiền hàng khi nhận hoa.",
-          "Địa chỉ chưa chọn phường/xã theo danh sách của GHN được giao miễn phí. Đơn thiết kế riêng hiện chưa tính phí giao hàng.",
+          "Đơn thiết kế riêng cũng tính phí GHN cho một bó hoa đến địa chỉ đã chọn: phí hiện trong \"Tạm tính\" trước khi gửi yêu cầu, được giữ nguyên từ lúc gửi và cộng vào tổng tiền của đơn.",
+          "Địa chỉ chưa chọn phường/xã theo danh sách của GHN được giao miễn phí.",
         ],
       },
       {

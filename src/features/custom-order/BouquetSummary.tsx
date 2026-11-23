@@ -1,17 +1,19 @@
 import Button from "@/components/ui/Button";
 import QuantityStepper, { UNITS, type Material } from "@/features/custom-order/QuantityStepper";
+import ShippingFeeRow, { type ShippingEstimate } from "@/features/custom-order/ShippingFeeRow";
 import { formatVND } from "@/lib/utils";
 
 /**
  * "Bó hoa của bạn": what is picked, the live estimate and the submit button. Sticky beside the form on
  * large screens and the last block of the page on small ones, where `BouquetBar` links down to it.
  */
-export default function BouquetSummary({ lines, quantities, subtotal, fee, estimate, missing, submitting, canSubmit, onSet, onChange, onSettle, onRemove }: {
+export default function BouquetSummary({ lines, quantities, subtotal, fee, shippingEstimate, estimate, missing, submitting, canSubmit, onSet, onChange, onSettle, onRemove }: {
   lines: { material: Material; quantity: number }[];
   quantities: Record<string, string>;
   subtotal: number;
   /** Null until an arrangement type is chosen, so the estimate does not read as free labour. */
   fee: number | null;
+  shippingEstimate: ShippingEstimate;
   estimate: number;
   missing: string[];
   submitting: boolean;
@@ -49,6 +51,7 @@ export default function BouquetSummary({ lines, quantities, subtotal, fee, estim
     <dl className="m-0 mt-3 border-t border-neutral-border pt-3 font-sans text-body text-text-secondary">
       <div className="flex justify-between"><dt>Nguyên liệu</dt><dd className="m-0">{formatVND(subtotal)}</dd></div>
       <div className="mt-1 flex justify-between"><dt>Phí công</dt><dd className="m-0">{fee === null ? "—" : formatVND(fee)}</dd></div>
+      <ShippingFeeRow estimate={shippingEstimate} />
       <div className="mt-2 flex items-baseline justify-between text-text-primary">
         <dt className="font-serif text-[20px] font-semibold">Tạm tính</dt>
         <dd className="m-0 font-serif text-[24px] font-semibold text-primary-deep">{formatVND(estimate)}</dd>

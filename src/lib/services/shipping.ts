@@ -44,3 +44,11 @@ export const quoteShippingFee = (addressId: string) =>
     body: { addressId },
     errors: quoteErrors,
   });
+
+/** GHN's fee for one custom bouquet to one saved address; the request fixes the fee current when sent. */
+export const quoteCustomShippingFee = (addressId: string) =>
+  api<ShippingFeeQuote>("/api/shipping/custom-fee-quote", {
+    method: "POST",
+    body: { addressId },
+    errors: quoteErrors,
+  });

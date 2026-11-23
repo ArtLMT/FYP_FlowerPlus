@@ -141,6 +141,7 @@ export default function CustomBuilder() {
       quantities={b.quantities}
       subtotal={b.subtotal}
       fee={b.fee}
+      shippingEstimate={b.shippingEstimate}
       estimate={b.estimate}
       missing={b.missing}
       submitting={b.submitting}
@@ -157,6 +158,7 @@ export default function CustomBuilder() {
       lines={b.chosen}
       subtotal={b.subtotal}
       fee={b.type.labourFee}
+      shippingEstimate={b.shippingEstimate}
       estimate={b.estimate}
       address={`${b.address.receiverName} · ${b.address.address}`}
       date={b.date}

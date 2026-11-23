@@ -93,6 +93,7 @@ export default function CustomOrderPanel({ order, saving, onPropose, onApprove }
     >
       <p className="text-sm text-text-secondary">Đơn thanh toán khi nhận hàng: duyệt cũng là xác nhận đơn. Nguyên liệu chỉ bị trừ khi bắt đầu chuẩn bị.</p>
       <div className="mt-3"><TermsBlock terms={agreed} title={`Giá ${money(agreed.price)}`} /></div>
+      <p className="mt-3 text-sm text-text-secondary">Phí giao hàng (GHN, cố định khi khách gửi) {money(order.shippingFee)} · <strong className="text-text-primary">khách trả {money(agreed.price + order.shippingFee)}</strong></p>
     </ModalDialog>}
   </section>;
 }
@@ -258,7 +259,7 @@ function ProposalForm({ agreed, replacesNo, saving, onSubmit }: {
 
     <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Giá đề xuất (VND)
       <input type="number" min={1} step={1} value={price} placeholder={String(suggested)} onChange={(event) => setPrice(event.target.value)} className={FIELD} />
-      <span className="font-normal text-text-secondary">Gợi ý: nguyên liệu {money(subtotal)} + phí công {money(fee)} = {money(suggested)}. Để trống sẽ dùng giá gợi ý.</span>
+      <span className="font-normal text-text-secondary">Gợi ý: nguyên liệu {money(subtotal)} + phí công {money(fee)} = {money(suggested)}. Để trống sẽ dùng giá gợi ý. Phí giao hàng không đổi và được cộng thêm khi tính tổng.</span>
     </label>
 
     <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Lời nhắn cho khách

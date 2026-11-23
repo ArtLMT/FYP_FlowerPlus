@@ -1,6 +1,7 @@
 import Button from "@/components/ui/Button";
 import ModalDialog from "@/components/ui/ModalDialog";
 import { UNITS, type Material } from "@/features/custom-order/QuantityStepper";
+import ShippingFeeRow, { type ShippingEstimate } from "@/features/custom-order/ShippingFeeRow";
 import { deliverySlotLabel, type DeliveryTimeSlot } from "@/lib/services/orders";
 import { formatCalendarDate, formatVND } from "@/lib/utils";
 
@@ -8,11 +9,12 @@ const CANCEL_BUTTON = "min-h-11 rounded-lg border border-neutral-border bg-white
 const MAIN_BUTTON = "min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover";
 
 /** The last look before a custom request goes to the shop (screen inventory K5). */
-export default function ConfirmRequestDialog({ typeName, lines, subtotal, fee, estimate, address, date, slot, submitting, onClose, onSend }: {
+export default function ConfirmRequestDialog({ typeName, lines, subtotal, fee, shippingEstimate, estimate, address, date, slot, submitting, onClose, onSend }: {
   typeName: string;
   lines: { material: Material; quantity: number }[];
   subtotal: number;
   fee: number;
+  shippingEstimate: ShippingEstimate;
   estimate: number;
   address: string;
   date: string;
@@ -39,6 +41,7 @@ export default function ConfirmRequestDialog({ typeName, lines, subtotal, fee, e
     <dl className="m-0 mt-3 border-t border-neutral-border pt-3 font-sans text-body-sm text-text-secondary">
       <div className="flex justify-between"><dt>Nguyên liệu</dt><dd className="m-0">{formatVND(subtotal)}</dd></div>
       <div className="mt-1 flex justify-between"><dt>Phí công</dt><dd className="m-0">{formatVND(fee)}</dd></div>
+      <ShippingFeeRow estimate={shippingEstimate} />
       <div className="mt-2 flex items-baseline justify-between text-text-primary">
         <dt className="font-bold">Tạm tính</dt>
         <dd className="m-0 font-serif text-[22px] font-semibold text-primary-deep">{formatVND(estimate)}</dd>
