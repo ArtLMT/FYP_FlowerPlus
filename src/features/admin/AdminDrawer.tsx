@@ -28,7 +28,7 @@ export default function AdminDrawer({ onClose, children }: { onClose: () => void
           <span className="material-symbols-outlined" aria-hidden="true">close</span>
         </Button>
       </div>
-      <nav aria-label="Các khu vực quản trị" className="flex flex-col gap-1.5">{children}</nav>
+      <nav aria-label="Các khu vực quản trị" className="flex flex-col">{children}</nav>
     </div>
   </dialog>;
 }

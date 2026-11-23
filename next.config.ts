@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // The admin assistant answers after up to a few model and tool calls; the rewrite's default 30 s is too short.
+    proxyTimeout: 90_000,
+  },
   async rewrites() {
     const backend = process.env.FLOWERPLUS_API_ORIGIN ?? "http://localhost:8080";
     return [

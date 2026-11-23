@@ -36,22 +36,34 @@ export const DOMAIN_DESCRIPTIONS: Record<AdminDomain, string> = {
   addresses: "Tra cứu địa chỉ giao hàng khách đã lưu.",
 };
 
-/** The letters shown in each section's nav badge. */
-export const DOMAIN_INITIALS: Record<AdminDomain, string> = {
-  overview: "TQ",
-  finance: "DT",
-  orders: "ĐH",
-  products: "SP",
-  sales: "KM",
-  vouchers: "VC",
-  categories: "DM",
-  arrangementTypes: "KC",
-  materials: "NL",
-  inventory: "KH",
-  transactions: "GD",
-  users: "NV",
-  addresses: "ĐC",
+/** Material Symbols icon beside each section's name (replaced the two-letter codes, 2026-11-22). */
+export const DOMAIN_ICONS: Record<AdminDomain, string> = {
+  overview: "dashboard",
+  finance: "payments",
+  orders: "receipt_long",
+  products: "local_florist",
+  sales: "sell",
+  vouchers: "confirmation_number",
+  categories: "category",
+  arrangementTypes: "palette",
+  materials: "spa",
+  inventory: "inventory_2",
+  transactions: "swap_vert",
+  users: "badge",
+  addresses: "location_on",
 };
+
+/**
+ * The sidebar in labelled groups, so 13 sections read as five short lists (decision record 2026-11-22).
+ * A group with no section the account may open is not shown.
+ */
+export const NAV_GROUPS: { label: string | null; domains: AdminDomain[] }[] = [
+  { label: null, domains: ["overview"] },
+  { label: "Bán hàng", domains: ["orders", "finance"] },
+  { label: "Cửa hàng", domains: ["products", "categories", "arrangementTypes", "sales", "vouchers"] },
+  { label: "Kho", domains: ["materials", "inventory", "transactions"] },
+  { label: "Quản trị", domains: ["users", "addresses"] },
+];
 
 export const ROLE_LABELS: Record<AccountUser["role"], string> = {
   ADMIN: "Quản trị viên",

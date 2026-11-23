@@ -101,16 +101,6 @@
 .delay-200 { animation-delay: 240ms; }
 .delay-300 { animation-delay: 360ms; }
 
-@keyframes gentle-pulse {
-  0%, 100% { transform: scale(1);    }
-  50%       { transform: scale(1.08); }
-}
-
-/* Plays exactly twice, then stops */
-.animate-pulse-gentle {
-  animation: gentle-pulse 1.2s ease-in-out 2;
-}
-
 /* Toast: slides in from the top; errors also shake once so the eye is drawn to them. */ 
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(-24px) scale(0.96); }
@@ -179,4 +169,9 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* A field inside a rounded box that draws the focus ring itself (focus-within), e.g. the Trợ lý question box. */
+.focus-ring-on-parent:focus-visible {
+  outline: none;
 }

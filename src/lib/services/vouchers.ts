@@ -33,7 +33,10 @@ export interface ManagedVoucher extends UsableVoucher {
   status: VoucherStatus;
   state: VoucherState;
   version: number;
-  maxRedemptions: number;
+  /** Null: no total limit. */
+  maxRedemptions: number | null;
+  /** At most one use per customer. */
+  oncePerCustomer: boolean;
   totalRedemptions: number;
   unreleasedRedemptions: number;
   assignedEmails: string[];
@@ -51,7 +54,7 @@ function voucherFieldMessage({ field, rule }: ValidationFieldError): string {
     case "discountValue":
       return rule === "Range" ? "Giảm theo phần trăm phải từ 1 đến 100." : "Giá trị giảm phải là số nguyên lớn hơn 0.";
     case "minimumOrderAmount": return "Đơn tối thiểu phải là số nguyên từ 0 trở lên.";
-    case "maxRedemptions": return "Giới hạn lượt phải lớn hơn 0.";
+    case "maxRedemptions": return "Giới hạn lượt phải lớn hơn 0, hoặc để trống nếu không giới hạn.";
     case "activeFrom": return "Hãy chọn thời điểm bắt đầu.";
     case "expiresOn":
       if (rule === "AfterStart") return "Ngày hết hạn phải sau thời điểm bắt đầu.";
@@ -67,6 +70,7 @@ const voucherErrors: ErrorMessages = {
   codes: {
     VOUCHER_NOT_APPLICABLE: "Mã giảm giá không áp dụng cho giỏ hàng này.",
     VOUCHER_LIMIT_REACHED: "Mã giảm giá đã hết lượt sử dụng.",
+    VOUCHER_ALREADY_USED: "Bạn đã dùng mã giảm giá này rồi. Mỗi khách chỉ dùng được một lần.",
     VOUCHER_INVALID_STATE: "Trạng thái mã giảm giá đã thay đổi. Hãy tải lại.",
     CONCURRENT_MODIFICATION: "Mã giảm giá vừa được người khác cập nhật. Hãy tải lại rồi thử lại.",
     VALIDATION_FAILED: (error) => error.fieldMessages.join(" ") || "Một số thông tin chưa hợp lệ.",
