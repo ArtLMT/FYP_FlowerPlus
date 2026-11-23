@@ -354,6 +354,17 @@ export function getManagementOrder(id: string) {
   return api<ManagementOrder>(path`/api/manage/orders/${id}`, { errors: managementErrors });
 }
 
+/** Who placed the Order, read live from the account (not a snapshot). `phone` is null if never set. */
+export interface BuyerContact {
+  name: string;
+  phone: string | null;
+  email: string;
+}
+
+export function getBuyerContact(id: string) {
+  return api<BuyerContact>(path`/api/manage/orders/${id}/buyer`, { errors: managementErrors });
+}
+
 /**
  * `expectedStatus` is the status on the staff member's screen; if the Order has moved since, the
  * server refuses with ORDER_INVALID_STATE instead of moving it again (BR-STATUS-12).

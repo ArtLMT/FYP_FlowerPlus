@@ -3,6 +3,7 @@
 import Button from "@/components/ui/Button";
 import ModalDialog from "@/components/ui/ModalDialog";
 import MaterialStatusBadge from "@/features/admin/MaterialStatusBadge";
+import { useStaffNames } from "@/features/admin/hooks/use-staff-names";
 import { formatMaterialPrice, MATERIAL_TYPE_LABELS, MATERIAL_UNIT_LABELS } from "@/features/admin/material-labels";
 import type { Material } from "@/lib/services/materials";
 
@@ -13,14 +14,6 @@ function formatDate(value: string) {
     : new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
-/** Audit fields hold a user id until the backend can name the user. */
-function displayUser(value: string | null) {
-  if (!value) return "Chưa ghi nhận";
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
-    return "Thông tin người dùng chưa khả dụng";
-  }
-  return value;
-}
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
@@ -39,6 +32,8 @@ interface MaterialDetailsDialogProps {
 
 /** Material detail modal: identity/price summary, material properties, audit fields, and Edit action. */
 export default function MaterialDetailsDialog({ material, onClose, onEdit }: MaterialDetailsDialogProps) {
+  const nameOf = useStaffNames([material.createdBy, material.updatedBy]);
+  const displayUser = (id: string | null) => (id ? nameOf(id) : "Chưa ghi nhận");
   return (
     <ModalDialog
       title="Chi tiết nguyên liệu"

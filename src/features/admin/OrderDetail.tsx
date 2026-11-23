@@ -9,10 +9,12 @@ import FeedbackToast from "@/features/admin/FeedbackToast";
 import OrderStatusBadge from "@/features/admin/OrderStatusBadge";
 import GhnJourney from "@/features/admin/GhnJourney";
 import { formatAmount, shortOrderId } from "@/features/admin/StockAlert";
+import { useStaffNames } from "@/features/admin/hooks/use-staff-names";
+import { useResource } from "@/lib/hooks/use-resource";
 import { ADVANCE_LABELS, ORDER_STATUS_LABELS } from "@/features/admin/order-labels";
 import type { OrderStock } from "@/lib/services/inventory";
 import type { ProposalInput } from "@/lib/services/custom-orders";
-import type { CourierInput, ManagementOrder } from "@/lib/services/orders";
+import { getBuyerContact, type CourierInput, type ManagementOrder } from "@/lib/services/orders";
 import { formatShopDateTime } from "@/lib/utils";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 
@@ -66,6 +68,9 @@ export default function OrderDetail({
   const [cancelling, setCancelling] = useState(false);
   const [askingCourier, setAskingCourier] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
+  const nameOf = useStaffNames(order?.history.map((entry) => entry.changedBy) ?? []);
+  // The buyer, to confirm with: the recipient of a gift should not be the one called.
+  const buyer = useResource(() => getBuyerContact(order!.id), order ? `buyer-${order.id}` : null);
 
   // Opened from far down the list: bring the page's top into view.
   useEffect(() => {
@@ -115,7 +120,7 @@ export default function OrderDetail({
     {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
     <FeedbackToast feedback={showCancelDialog ? null : feedback} />
 
-    {cancellation && <CancellationBlock entry={cancellation} order={order} viewerId={viewerId} />}
+    {cancellation && <CancellationBlock entry={cancellation} order={order} viewerId={viewerId} nameOf={nameOf} />}
 
     <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-5">
@@ -125,6 +130,7 @@ export default function OrderDetail({
         {order.lines.length > 0 && <Card title="Sản phẩm">
           <div className="-mx-4 -mb-4 sm:-mx-5 sm:-mb-5">
             {order.lines.map((line, index) => <div key={line.productId ?? index} className="flex items-start justify-between gap-4 border-t border-neutral-border px-4 py-3 sm:px-5"><div className="min-w-0"><p className="font-semibold text-text-primary">{line.productName}</p><p className="mt-1 text-xs text-text-muted">{line.productType} · {line.quantity} sản phẩm × {formatMoney(line.unitPrice)}</p></div><p className="whitespace-nowrap font-semibold tabular-nums text-text-primary">{formatMoney(line.lineTotal)}</p></div>)}
+            {order.shippingFee > 0 && <div className="flex items-center justify-between border-t border-neutral-border px-4 py-3 sm:px-5"><span className="text-sm text-text-secondary">Phí giao hàng (GHN)</span><span className="tabular-nums text-text-primary">{formatMoney(order.shippingFee)}</span></div>}
             <div className="flex items-center justify-between border-t border-neutral-border bg-neutral-canvas/60 px-4 py-3 sm:px-5"><span className="text-sm font-semibold text-text-secondary">Tổng cộng</span><strong className="text-lg tabular-nums text-primary-deep">{formatMoney(order.total)}</strong></div>
           </div>
         </Card>}
@@ -136,7 +142,7 @@ export default function OrderDetail({
               <span className={`absolute -left-[21px] top-1 size-2.5 rounded-full ${entry.newStatus === "CANCELLED" ? "bg-red-700" : "bg-primary"}`} />
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold text-text-primary">{ORDER_STATUS_LABELS[entry.newStatus]}</span>
-                <span className="text-xs text-text-muted">{formatShopDateTime(entry.createdAt)} · {actorOf(entry, order, viewerId).short}</span>
+                <span className="text-xs text-text-muted">{formatShopDateTime(entry.createdAt)} · {actorOf(entry, order, viewerId, nameOf).short}</span>
               </div>
               {entry.note && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-secondary">{entry.note}</p>}
               {/* GHN's journey is the detail of the handover step, so it lives inside it. */}
@@ -149,6 +155,17 @@ export default function OrderDetail({
       <div className="min-w-0 space-y-5">
         <Card title="Giao hàng">
           <dl className="space-y-3">
+            <Field label="Người đặt (gọi xác nhận)">
+              {buyer.data
+                ? <>
+                  {buyer.data.name}
+                  {buyer.data.phone
+                    ? <> · <a href={`tel:${buyer.data.phone}`} className="font-semibold text-primary-deep underline">{buyer.data.phone}</a></>
+                    : <span className="text-text-muted"> · chưa có số điện thoại</span>}
+                  <span className="block break-all text-xs text-text-muted">{buyer.data.email}</span>
+                </>
+                : buyer.error ? <span className="text-text-muted">Không tải được thông tin người đặt</span> : <span className="text-text-muted">Đang tải…</span>}
+            </Field>
             <Field label="Người nhận">{order.address.recipientName}</Field>
             <Field label="Điện thoại">{order.address.recipientPhone}</Field>
             <Field label="Địa chỉ">{order.address.deliveryAddress}</Field>
@@ -186,22 +203,25 @@ export default function OrderDetail({
 }
 
 /**
- * Who changed the status. The server gives the account id only: the Order's own customer, or
- * someone from the shop (Staff or Admin), who may be the person looking at the page.
+ * Who changed the status. The server gives the account id: the Order's own customer, or someone from
+ * the shop (Staff or Admin), named through the staff-name lookup, who may be the person looking at the page.
  */
-function actorOf(entry: HistoryEntry, order: ManagementOrder, viewerId: string | undefined) {
+function actorOf(entry: HistoryEntry, order: ManagementOrder, viewerId: string | undefined, nameOf: StaffNameOf) {
   if (!entry.changedBy) return { short: "Không rõ người thực hiện", long: "Không rõ người thực hiện" };
   if (entry.changedBy === order.customerId) return { short: "Khách hàng", long: "Khách hàng" };
   if (entry.changedBy === viewerId) return { short: "Bạn", long: "Cửa hàng · bạn" };
-  return { short: "Cửa hàng", long: `Cửa hàng · tài khoản #${entry.changedBy.slice(0, 8)}` };
+  const name = nameOf(entry.changedBy, "");
+  return { short: name || "Cửa hàng", long: name ? `Cửa hàng · ${name}` : "Cửa hàng" };
 }
 
+type StaffNameOf = ReturnType<typeof useStaffNames>;
+
 /** U4: who cancelled, when, from which status, and the reason in full. */
-function CancellationBlock({ entry, order, viewerId }: { entry: HistoryEntry; order: ManagementOrder; viewerId: string | undefined }) {
+function CancellationBlock({ entry, order, viewerId, nameOf }: { entry: HistoryEntry; order: ManagementOrder; viewerId: string | undefined; nameOf: StaffNameOf }) {
   return <section aria-labelledby="order-cancellation-heading" className="rounded-xl border border-red-200 bg-red-50/60 p-4 sm:p-5">
     <h3 id="order-cancellation-heading" className="font-serif text-lg font-semibold text-red-800">Đơn hàng đã bị hủy</h3>
     <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-      <Field label="Người hủy"><strong>{actorOf(entry, order, viewerId).long}</strong></Field>
+      <Field label="Người hủy"><strong>{actorOf(entry, order, viewerId, nameOf).long}</strong></Field>
       <Field label="Thời điểm">{formatShopDateTime(entry.createdAt)}</Field>
       <Field label="Trạng thái khi hủy">{entry.oldStatus ? ORDER_STATUS_LABELS[entry.oldStatus] : "—"}</Field>
     </dl>

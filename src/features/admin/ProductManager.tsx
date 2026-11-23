@@ -7,6 +7,7 @@ import ModalDialog from "@/components/ui/ModalDialog";
 import ProductCreateForm from "@/features/admin/ProductCreateForm";
 import ProductImageManager from "@/features/admin/ProductImageManager";
 import { useProductManager, type StatusFilter } from "@/features/admin/hooks/use-product-manager";
+import { useStaffNames } from "@/features/admin/hooks/use-staff-names";
 import { MATERIAL_TYPE_LABELS, MATERIAL_UNIT_LABELS } from "@/features/admin/material-labels";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import {
@@ -16,7 +17,6 @@ import {
   PRODUCT_STATUS_STYLES,
   productSetupSummary,
   productTypeLabel,
-  shortId,
 } from "@/features/admin/product-labels";
 import {
   ACTIVATION_REQUIREMENTS,
@@ -96,6 +96,7 @@ function ProductDetail({
   onRemove: (imageId: string) => void;
 }) {
   const [imageIndex, setImageIndex] = useState(0);
+  const nameOf = useStaffNames([product?.createdBy, product?.updatedBy]);
 
   if (loading) return <div className="w-full min-w-0 rounded-2xl border border-neutral-border bg-white px-5 py-2"><SkeletonRows label="Đang tải chi tiết sản phẩm…" /></div>;
   if (error || !product) return <div className="w-full min-w-0 rounded-2xl border border-neutral-border bg-white p-6">
@@ -200,9 +201,9 @@ function ProductDetail({
         <h3 className="mb-4 font-serif text-xl font-semibold">Lịch sử thay đổi</h3>
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <div className="border-t border-neutral-border pt-3"><dt className="text-xs text-text-muted">Ngày tạo</dt><dd className="mt-1 break-all">{formatDate(product.createdAt)} · {product.createdAt}</dd></div>
-          <div className="border-t border-neutral-border pt-3"><dt className="text-xs text-text-muted">Người tạo · ID người dùng</dt><dd className="mt-1 break-all">{product.createdBy || "Hệ thống / không có"}</dd></div>
+          <div className="border-t border-neutral-border pt-3"><dt className="text-xs text-text-muted">Người tạo</dt><dd className="mt-1 break-all">{product.createdBy ? nameOf(product.createdBy) : "Hệ thống"}</dd></div>
           <div className="border-t border-neutral-border pt-3"><dt className="text-xs text-text-muted">Ngày cập nhật</dt><dd className="mt-1 break-all">{formatDate(product.updatedAt)} · {product.updatedAt}</dd></div>
-          <div className="border-t border-neutral-border pt-3"><dt className="text-xs text-text-muted">Người cập nhật · ID người dùng</dt><dd className="mt-1 break-all">{product.updatedBy || "Hệ thống / không có"}</dd></div>
+          <div className="border-t border-neutral-border pt-3"><dt className="text-xs text-text-muted">Người cập nhật</dt><dd className="mt-1 break-all">{product.updatedBy ? nameOf(product.updatedBy) : "Hệ thống"}</dd></div>
         </dl>
       </section>
     </div>
@@ -268,6 +269,7 @@ export default function ProductManager() {
     moveImage,
     removeImage,
   } = useProductManager();
+  const nameOf = useStaffNames(visibleProducts.map((product) => product.updatedBy));
 
   // Confirmation modal used when activating a Draft or reactivating a hidden Product.
   const activationDialog = activationProduct && <ModalDialog
@@ -434,7 +436,7 @@ export default function ProductManager() {
           </div>
           <div className="flex justify-center"><StatusBadge status={product.status} /></div>
           <div><strong className="text-base text-text-primary">{formatMoney(product.basePrice)}</strong><span className="mt-0.5 block text-[10px] text-text-muted">Chưa trừ giảm giá</span></div>
-          <div className="text-xs text-text-secondary">{formatDate(product.updatedAt)}<span className="mt-1 block text-[10px] text-text-muted">bởi · {shortId(product.updatedBy)}</span></div>
+          <div className="text-xs text-text-secondary">{formatDate(product.updatedAt)}<span className="mt-1 block truncate text-[10px] text-text-muted">bởi · {product.updatedBy ? nameOf(product.updatedBy) : "Hệ thống"}</span></div>
           <div className="flex items-center justify-center gap-2"><EditButton product={product} onClick={() => openEdit(product)} /><LifecycleButton product={product} busy={isBusy(product)} onClick={() => openLifecycle(product)} compact /></div>
         </article>)}
       </div>

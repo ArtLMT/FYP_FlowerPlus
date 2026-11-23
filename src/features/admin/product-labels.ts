@@ -28,11 +28,6 @@ export function formatDate(value: string | null) {
   }).format(date);
 }
 
-/** "3f2a9c1e-…-…-…-1b2c" → "3f2a9c1e…1b2c" */
-export function shortId(value: string | null) {
-  return value ? `${value.slice(0, 8)}…${value.slice(-4)}` : "—";
-}
-
 export function productTypeLabel(value: ManagedProduct["type"]) {
   return value === "PRE_MADE" ? "Làm sẵn" : "Đặt trước";
 }
