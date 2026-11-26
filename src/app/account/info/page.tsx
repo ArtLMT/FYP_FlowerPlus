@@ -12,6 +12,7 @@ import { hasDeliveryArea, PHONE_HINT } from "@/lib/services/addresses";
 import { updateMyPhone } from "@/lib/services/auth";
 import { asApiError } from "@/lib/api";
 import AreaPicker from "@/features/account/components/AreaPicker";
+import PenaltyCard from "@/features/account/components/PenaltyCard";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 
 /** One "label ……… value" row in the user-information list. */
@@ -151,6 +152,7 @@ export default function AccountInfoPage() {
         <AccountRow label="Họ và tên" value={user.fullName} />
         <AccountRow label="Email" value={user.email} />
         <PhoneRow phone={phone} onSaved={setPhone} />
+        <PenaltyCard />
 
         {/* Security card with link to the password-reset screen. */}
         <section className="mt-8 rounded-2xl border border-neutral-border bg-neutral-raised p-5 sm:p-6">
@@ -191,12 +193,12 @@ export default function AccountInfoPage() {
               </div>
               <p className="break-words font-sans text-body-lg text-text-secondary">{address.address}</p>
               <p className="mt-1 font-sans text-body-lg text-text-secondary">SĐT: {address.phone}</p>
-              {!hasDeliveryArea(address) && <p className="mt-2 font-sans text-body-sm text-primary">Chưa chọn phường/xã — bấm Sửa để tính được phí giao hàng.</p>}
-              <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-neutral-border pt-4">
+              {!hasDeliveryArea(address) && user.status !== "SUSPENDED" && <p className="mt-2 font-sans text-body-sm text-primary">Chưa chọn phường/xã — bấm Sửa để tính được phí giao hàng.</p>}
+              {user.status !== "SUSPENDED" && <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-neutral-border pt-4">
                 <Button type="button" disabled={book.busy} onClick={() => book.openEdit(address)} className="font-semibold text-primary">Sửa</Button>
                 <Button type="button" disabled={book.busy} onClick={() => void book.remove(address.id)} className="font-semibold text-text-secondary">Xóa</Button>
                 {!address.isDefault && <Button type="button" disabled={book.busy} onClick={() => void book.makeDefault(address.id)} className="ml-auto font-semibold text-primary underline">Đặt mặc định</Button>}
-              </div>
+              </div>}
             </article>
           ))}
         </div>}
@@ -229,7 +231,8 @@ export default function AccountInfoPage() {
         </ModalDialog>}
 
         {/* Add-address button, or the 20-address limit notice. */}
-        {book.canAddAddress && !book.formOpen && <Button type="button" disabled={book.busy} onClick={book.openCreate} className="mt-7 w-full rounded-xl bg-primary py-[18px] font-bold text-white hover:bg-primary-hover">THÊM ĐỊA CHỈ MỚI</Button>}
+        {user.status === "SUSPENDED" && <p className="mt-4 text-sm text-text-secondary">Sổ địa chỉ chỉ được xem khi tài khoản bị đình chỉ.</p>}
+        {user.status !== "SUSPENDED" && book.canAddAddress && !book.formOpen && <Button type="button" disabled={book.busy} onClick={book.openCreate} className="mt-7 w-full rounded-xl bg-primary py-[18px] font-bold text-white hover:bg-primary-hover">THÊM ĐỊA CHỈ MỚI</Button>}
         {book.atLimit && <p className="mt-4 text-center text-sm text-text-muted">Bạn đã lưu tối đa 20 địa chỉ.</p>}
       </div>
     </div>

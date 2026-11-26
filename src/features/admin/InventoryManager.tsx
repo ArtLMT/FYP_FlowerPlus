@@ -6,7 +6,7 @@ import BatchAdjustDialog from "@/features/admin/BatchAdjustDialog";
 import FieldMessages from "@/features/admin/FieldMessages";
 import { useInventoryManager } from "@/features/admin/hooks/use-inventory-manager";
 import { formatMaterialPrice, MATERIAL_TYPE_LABELS, MATERIAL_UNIT_LABELS } from "@/features/admin/material-labels";
-import type { MaterialBatch } from "@/lib/services/inventory";
+import type { MaterialBatch, MaterialStock } from "@/lib/services/inventory";
 import { formatCalendarDate } from "@/lib/utils";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 
@@ -90,12 +90,25 @@ export default function InventoryManager({ receiveRequest, initialMaterialId, on
         </form>
       </section>
 
-      {/* Existing batches: material filter, counters table, and pagination. */}
+      {/* Stock per material: what each one has left, before looking at batches. */}
+      <StockSummary
+        stock={m.stock}
+        loading={m.stockLoading}
+        error={m.stockError}
+        selectedId={m.filterMaterialId}
+        onSelect={(materialId, expired) => { m.setFilterMaterialId(materialId); m.setShowExpired(expired); }}
+      />
+
+      {/* Existing batches: usable/expired switch, material filter, counters table, and pagination. */}
       <section className="space-y-4" aria-labelledby="batches-heading">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 id="batches-heading" className="font-serif text-xl font-semibold text-text-primary">Lô hàng</h2>
-            {m.page && <p className="mt-1 text-sm text-text-muted">{m.page.totalElements} lô · mới nhận trước</p>}
+            {m.page && <p className="mt-1 text-sm text-text-muted">{m.page.totalElements} lô {m.showExpired ? "hết hạn" : "còn dùng được"} · mới nhận trước</p>}
+            <div role="group" aria-label="Loại lô" className="mt-2 inline-flex rounded-lg border border-neutral-border bg-white p-0.5 text-xs font-semibold">
+              <Button type="button" aria-pressed={!m.showExpired} onClick={() => m.setShowExpired(false)} className={`min-h-9 rounded-md px-3 ${!m.showExpired ? "bg-primary text-white" : "text-text-secondary"}`}>Còn hạn</Button>
+              <Button type="button" aria-pressed={m.showExpired} onClick={() => m.setShowExpired(true)} className={`min-h-9 rounded-md px-3 ${m.showExpired ? "bg-red-700 text-white" : "text-text-secondary"}`}>Hết hạn</Button>
+            </div>
           </div>
           <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary sm:w-72">
             Lọc theo nguyên liệu
@@ -109,10 +122,13 @@ export default function InventoryManager({ receiveRequest, initialMaterialId, on
         {m.listError && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{m.listError}</p>}
 
         {m.loading ? <SkeletonRows label="Đang tải lô hàng…" />
-          : m.page?.content.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-border py-10 text-center text-sm text-text-muted">Chưa có lô hàng nào.</p>
-            : m.page && <div className="overflow-x-auto rounded-xl border border-neutral-border bg-white shadow-sm">
+          : m.page?.content.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-border py-10 text-center text-sm text-text-muted">{m.showExpired ? "Không có lô hết hạn." : "Chưa có lô hàng còn dùng được."}</p>
+            : m.page && <>
+            {/* Phones: one card per batch; the table from md up. */}
+            <ul className="space-y-2.5 md:hidden">{m.page.content.map((batch) => <li key={batch.id}><BatchCard batch={batch} onAdjust={() => m.openAdjust(batch)} /></li>)}</ul>
+            <div className="hidden overflow-x-auto rounded-xl border border-neutral-border bg-white shadow-sm md:block">
               <table className="w-full min-w-[980px] text-left text-sm">
-                <thead className="border-b border-neutral-border bg-neutral-canvas text-xs uppercase tracking-wider text-text-muted">
+                <thead className="border-b border-neutral-border bg-neutral-raised text-xs uppercase tracking-wider text-text-secondary">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold">Nguyên liệu</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Ngày nhận</th>
@@ -127,7 +143,7 @@ export default function InventoryManager({ receiveRequest, initialMaterialId, on
                 </thead>
                 <tbody>{m.page.content.map((batch) => <BatchRow key={batch.id} batch={batch} onAdjust={() => m.openAdjust(batch)} />)}</tbody>
               </table>
-            </div>}
+            </div></>}
 
         {m.page && m.page.totalPages > 1 && <div className="flex items-center justify-between border-t border-neutral-border pt-5">
           <Button type="button" disabled={!m.hasPrevious} onClick={m.previous} className="rounded-lg border border-neutral-border bg-white px-4 py-2 text-sm font-semibold text-text-secondary">Trước</Button>
@@ -141,13 +157,65 @@ export default function InventoryManager({ receiveRequest, initialMaterialId, on
   );
 }
 
+/**
+ * Each material's stock in one compact table: usable now, the part expiring by tomorrow, and what is
+ * left on expired batches. A row opens its batches below; the expired figure opens the expired ones.
+ * Deactivated materials appear only while they still hold stock.
+ */
+function StockSummary({ stock, loading, error, selectedId, onSelect }: {
+  stock: MaterialStock[] | undefined;
+  loading: boolean;
+  error: string;
+  selectedId: string;
+  onSelect: (materialId: string, expired: boolean) => void;
+}) {
+  // Stock expiring by tomorrow comes first: the table shows about ten rows, so a name far down the
+  // alphabet would otherwise hide it. The sort is stable, so the server's order is kept within each group.
+  const rows = (stock ?? [])
+    .filter((row) => row.materialStatus === "ACTIVE" || row.usable > 0 || row.expiredLeft > 0)
+    .sort((left, right) => Number(right.expiringSoon > 0) - Number(left.expiringSoon > 0));
+  const amount = (value: number, row: MaterialStock) => `${formatQuantity(value)} ${MATERIAL_UNIT_LABELS[row.unitOfMeasure].toLowerCase()}`;
+  return <section className="space-y-3" aria-labelledby="stock-heading">
+    <div>
+      <h2 id="stock-heading" className="font-serif text-xl font-semibold text-text-primary">Tồn kho theo nguyên liệu</h2>
+      <p className="mt-1 text-sm text-text-muted">Chỉ tính lô còn hạn. Nguyên liệu có hàng hết hạn đến mai được xếp lên đầu. Bấm một dòng để xem các lô của nguyên liệu đó.</p>
+    </div>
+    {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+    {loading ? <SkeletonRows label="Đang tải tồn kho…" />
+      : rows.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-border py-6 text-center text-sm text-text-muted">Chưa có nguyên liệu nào.</p>
+      : <div className="max-h-96 overflow-auto rounded-xl border border-neutral-border bg-white shadow-sm">
+        <table className="w-full text-left text-sm">
+          <thead className="sticky top-0 border-b border-neutral-border bg-neutral-raised text-xs uppercase tracking-wider text-text-secondary">
+            <tr>
+              <th scope="col" className="px-4 py-2.5 font-semibold">Nguyên liệu</th>
+              <th scope="col" className="px-4 py-2.5 text-right font-semibold">Dùng được</th>
+              <th scope="col" className="hidden px-4 py-2.5 text-right font-semibold sm:table-cell">Hết hạn đến mai</th>
+              <th scope="col" className="px-4 py-2.5 text-right font-semibold">Trên lô hết hạn</th>
+            </tr>
+          </thead>
+          <tbody>{rows.map((row) => <tr key={row.materialId} onClick={() => onSelect(row.materialId, false)} className={`cursor-pointer border-b border-neutral-border last:border-b-0 hover:bg-neutral-canvas/60 ${row.materialId === selectedId ? "bg-tertiary/40" : ""}`}>
+            <td className="px-4 py-2">
+              <Button type="button" onClick={(event) => { event.stopPropagation(); onSelect(row.materialId, false); }} className="text-left font-semibold text-text-primary hover:text-primary-deep">{row.materialName}</Button>
+              {row.materialStatus !== "ACTIVE" && <span className="ml-2 text-xs text-text-muted">ngừng dùng</span>}
+            </td>
+            <td className={`px-4 py-2 text-right font-semibold tabular-nums ${row.usable > 0 ? "text-text-primary" : "text-red-700"}`}>{amount(row.usable, row)}</td>
+            <td className="hidden px-4 py-2 text-right tabular-nums sm:table-cell">{row.expiringSoon > 0 ? <span className="font-semibold text-amber-700">{amount(row.expiringSoon, row)}</span> : <span className="text-text-muted">—</span>}</td>
+            <td className="px-4 py-2 text-right tabular-nums">{row.expiredLeft > 0
+              ? <Button type="button" onClick={(event) => { event.stopPropagation(); onSelect(row.materialId, true); }} className="text-xs font-semibold text-red-700 underline-offset-2 hover:underline">{amount(row.expiredLeft, row)} · {row.expiredBatches} lô</Button>
+              : <span className="text-text-muted">—</span>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+  </section>;
+}
+
 /** One row in the existing-batches table. */
 function BatchRow({ batch, onAdjust }: { batch: MaterialBatch; onAdjust: () => void }) {
   const unit = MATERIAL_UNIT_LABELS[batch.unitOfMeasure];
   const quantity = (value: number) => <td className="px-4 py-3 text-right tabular-nums text-text-secondary">{formatQuantity(value)} <span className="text-xs text-text-muted">{unit}</span></td>;
 
   return (
-    <tr className={`border-b border-neutral-border last:border-b-0 ${batch.expired ? "bg-neutral-canvas" : ""}`}>
+    <tr className="border-b border-neutral-border bg-white last:border-b-0">
       <td className="px-4 py-3">
         <p className="font-semibold text-text-primary">{batch.materialName}</p>
         <p className="text-xs text-text-muted">{MATERIAL_TYPE_LABELS[batch.materialType]}</p>
@@ -167,4 +235,29 @@ function BatchRow({ batch, onAdjust }: { batch: MaterialBatch; onAdjust: () => v
       </td>
     </tr>
   );
+}
+
+/** The same batch as a card on phones: what is left first, the rest in a small grid. */
+function BatchCard({ batch, onAdjust }: { batch: MaterialBatch; onAdjust: () => void }) {
+  const unit = MATERIAL_UNIT_LABELS[batch.unitOfMeasure];
+  const figure = (label: string, value: number) => <div><dt className="text-[11px] text-text-muted">{label}</dt><dd className="m-0 tabular-nums text-text-secondary">{formatQuantity(value)} {unit}</dd></div>;
+  return <article className="rounded-2xl border border-neutral-border bg-white p-4 shadow-sm">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="m-0 font-semibold text-text-primary">{batch.materialName}</p>
+        <p className="m-0 mt-0.5 text-xs text-text-muted">
+          Nhận {formatCalendarDate(batch.receivedDate)} · {batch.expiryDate ? `HSD ${formatCalendarDate(batch.expiryDate)}` : "không có HSD"}
+          {batch.expired && <span className="ml-1.5 rounded-full bg-red-50 px-2 py-0.5 font-bold text-red-800">Hết hạn</span>}
+        </p>
+      </div>
+      <p className="m-0 shrink-0 text-right"><span className="block text-[11px] text-text-muted">Còn sẵn</span><span className="font-bold tabular-nums text-text-primary">{formatQuantity(batch.availableQuantity)} {unit}</span></p>
+    </div>
+    <dl className="m-0 mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-neutral-border pt-3 text-sm">
+      <div><dt className="text-[11px] text-text-muted">Giá nhập</dt><dd className="m-0 tabular-nums text-text-secondary">{formatMaterialPrice(batch.unitCost)}</dd></div>
+      {figure("Đã nhận", batch.receivedQuantity)}
+      {figure("Đã giữ", batch.reservedQuantity)}
+      {figure("Đã dùng", batch.consumedQuantity)}
+    </dl>
+    <Button type="button" onClick={onAdjust} aria-label={`Điều chỉnh lô ${batch.materialName}`} className="mt-3 min-h-11 w-full rounded-lg border border-neutral-border bg-white text-sm font-semibold text-text-secondary hover:border-primary hover:text-primary-deep">Điều chỉnh</Button>
+  </article>;
 }

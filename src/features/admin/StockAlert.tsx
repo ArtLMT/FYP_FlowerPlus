@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import Button from "@/components/ui/Button";
+import { useToast } from "@/components/ui/ToastProvider";
 import type { StockShortagesState } from "@/features/admin/hooks/use-stock-shortages";
 import { MATERIAL_TYPE_LABELS, MATERIAL_UNIT_LABELS } from "@/features/admin/material-labels";
 import type { StockShortages } from "@/lib/services/inventory";
@@ -23,7 +25,6 @@ const checkedTime = (instant: string) => formatShopDateTime(instant).slice(-5);
 
 const WarningIcon = ({ size = 20 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>;
 const ClockIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
-const CheckIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;
 
 const PILL = "inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-bold";
 const PRIMARY_PILL = `${PILL} bg-primary text-white hover:bg-primary-hover`;
@@ -31,7 +32,7 @@ const ORDER_CHIP = "rounded-full border border-neutral-border px-2.5 py-0.5 text
 
 /**
  * The stock alert at the top of every Admin section. Only one state shows at a time:
- * nothing (all good) · green tick once after the last shortage clears · amber when stock expiring
+ * nothing (all good; a success toast once after the last shortage clears) · amber when stock expiring
  * tonight makes tomorrow short · red when waiting Orders need more than usable stock · a plain
  * "could not check" line, so a failed read never looks like "all good".
  */
@@ -44,6 +45,15 @@ export default function StockAlert({
   onReceive: (materialId: string) => void;
   onOpenOrder: (orderId: string) => void;
 }) {
+  const { showToast } = useToast();
+  const { resolved, dismissResolved } = stock;
+  // "All short stock is covered" is a one-off confirmation, so it is a toast (decision U11), not a banner.
+  useEffect(() => {
+    if (!resolved) return;
+    showToast("success", "Tồn kho đã đủ cho mọi đơn đang chờ.");
+    dismissResolved();
+  }, [resolved, dismissResolved, showToast]);
+
   if (stock.failed) {
     return <section role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-secondary bg-white py-2.5 pl-4 pr-3">
       <span className="min-w-0 flex-1 text-sm text-text-secondary">Không kiểm tra được tồn kho.</span>
@@ -69,13 +79,6 @@ export default function StockAlert({
       <Button type="button" onClick={() => onReceive(material.materialId)} className={`${PILL} border border-amber-200 bg-white text-amber-900`}>Nhập hàng</Button>
     </section>)}
 
-    {stock.resolved && <section aria-live="polite" className="flex flex-wrap items-center gap-3 rounded-2xl border border-accent-sage-light bg-accent-sage-light/40 py-1.5 pl-4 pr-1.5 text-text-primary">
-      <span className="text-accent-sage"><CheckIcon /></span>
-      <span className="min-w-0 flex-1 text-sm">Tồn kho đã đủ cho mọi đơn đang chờ.</span>
-      <Button type="button" aria-label="Đóng" onClick={stock.dismissResolved} className="grid size-10 place-items-center rounded-full hover:bg-white/60">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-      </Button>
-    </section>}
   </div>;
 }
 

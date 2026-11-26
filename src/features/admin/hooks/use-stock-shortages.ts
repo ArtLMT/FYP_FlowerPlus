@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useResource } from "@/lib/hooks/use-resource";
 import { getStockShortages, type OrderStock } from "@/lib/services/inventory";
 
@@ -21,6 +21,8 @@ export function useStockShortages(enabled: boolean) {
     setResolved(shortCount === 0 && previousShortCount !== null && previousShortCount > 0);
   }
 
+  const dismissResolved = useCallback(() => setResolved(false), []);
+
   const stockByOrder = useMemo(
     () => new Map<string, OrderStock>((data?.orders ?? []).map((order) => [order.orderId, order])),
     [data],
@@ -37,7 +39,7 @@ export function useStockShortages(enabled: boolean) {
     collapsed,
     setCollapsed,
     resolved,
-    dismissResolved: () => setResolved(false),
+    dismissResolved,
   };
 }
 

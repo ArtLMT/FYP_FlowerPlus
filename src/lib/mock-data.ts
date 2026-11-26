@@ -1,4 +1,4 @@
-import type { FeaturedItem, Notification, Voucher } from "./types";
+import type { FeaturedItem, Voucher } from "./types";
 
 /**
  * Mock data for the screens that have no backend yet.
@@ -37,12 +37,4 @@ export const vouchers: Voucher[] = [
   { code: "FLOWER50", amount: "Giảm 50%", tag: "THEO MÙA", desc: "Đơn tối thiểu 500.000đ", validUntil: "25/10/2026", state: "active", kind: "percent", value: 50, minSubtotal: 500000 },
   { code: "FREEDEL", amount: "Miễn phí giao", tag: "ƯU ĐÃI", desc: "Cho mọi đơn đặt riêng", validUntil: "01/11/2026", state: "active", kind: "shipping", value: 0 },
   { code: "WELCOME15", amount: "Giảm 150.000đ", tag: "CHÀO MỪNG", desc: "Cho lần mua đầu tiên", validUntil: "31/12/2026", state: "active", kind: "fixed", value: 150000 },
-];
-
-export const notifications: Notification[] = [
-  { id: "n1", kind: "order", cat: "ĐƠN HÀNG", title: "Hoa của bạn đã nở!", body: "Đơn #FLW-8924 đang được giao hôm nay.", time: "Vừa xong", unread: true },
-  { id: "n2", kind: "voucher", cat: "ƯU ĐÃI & KHUYẾN MÃI", title: "Ưu đãi chào xuân", body: "Giảm 20% cho tất cả bộ sưu tập theo mùa.", time: "2 giờ trước", unread: true },
-  { id: "n3", kind: "order", cat: "ĐƠN HÀNG", title: "Đã giao: Mộc Mạc", body: "Đơn hoa của bạn đã được giao đến tận cửa.", time: "Hôm qua", unread: false },
-  { id: "n4", kind: "account", cat: "TÀI KHOẢN", title: "Chào mừng đến FlowerPlus Premium", body: "Gói đăng ký của bạn đã được kích hoạt.", time: "12/10", unread: false },
-  { id: "n5", kind: "order", cat: "ĐƠN HÀNG", title: "Đã xác nhận đơn hàng", body: "Đã nhận đơn #FLW-8810. Đang chuẩn bị…", time: "10/10", unread: false },
 ];

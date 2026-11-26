@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { asApiError, type FieldErrors } from "@/lib/api";
 import { useResource } from "@/lib/hooks/use-resource";
-import { listBatches, receiveBatch, type MaterialBatch } from "@/lib/services/inventory";
+import { getMaterialStock, listBatches, receiveBatch, type MaterialBatch } from "@/lib/services/inventory";
 import { listMaterials } from "@/lib/services/materials";
 import { shopToday } from "@/lib/utils";
 
@@ -45,10 +45,14 @@ export function useInventoryManager({ receiveRequest = null, initialMaterialId =
   // Batch list
   const [pageNumber, setPageNumber] = useState(0);
   const [filterMaterialId, setFilterMaterialId] = useState(initialMaterialId);
+  // Expired batches have their own view, so they don't bury the usable ones.
+  const [showExpired, setShowExpired] = useState(false);
   const list = useResource(
-    () => listBatches({ page: pageNumber, size: PAGE_SIZE, materialId: filterMaterialId || undefined }),
-    `${pageNumber}|${filterMaterialId}`,
+    () => listBatches({ page: pageNumber, size: PAGE_SIZE, materialId: filterMaterialId || undefined, expired: showExpired }),
+    `${pageNumber}|${filterMaterialId}|${showExpired}`,
   );
+  // Per-material totals: one grouped query on the server.
+  const stock = useResource(getMaterialStock, "inventory-stock");
 
   // Receive form
   const [form, setForm] = useState<ReceiveForm>(BLANK_FORM);
@@ -71,6 +75,7 @@ export function useInventoryManager({ receiveRequest = null, initialMaterialId =
     setAdjusting(null);
     setFeedback({ kind: "success", text: `Đã điều chỉnh lô ${batch.materialName}.` });
     list.reload();
+    stock.reload();
     onStockChanged?.();
   }
 
@@ -108,7 +113,10 @@ export function useInventoryManager({ receiveRequest = null, initialMaterialId =
       // Show the new batch: the first page, and not hidden behind another material's filter.
       if (filterMaterialId && filterMaterialId !== selected.id) setFilterMaterialId("");
       setPageNumber(0);
+      // A new batch is usable, so show the usable view.
+      if (showExpired) setShowExpired(false);
       list.reload();
+      stock.reload();
       onStockChanged?.();
     } catch (cause) {
       const error = asApiError(cause);
@@ -153,6 +161,15 @@ export function useInventoryManager({ receiveRequest = null, initialMaterialId =
     page,
     loading: list.loading && !list.data,
     listError: list.error?.message ?? "",
+    // Stock per material
+    stock: stock.data,
+    stockLoading: stock.loading && !stock.data,
+    stockError: stock.error?.message ?? "",
+    showExpired,
+    setShowExpired: (next: boolean) => {
+      setShowExpired(next);
+      setPageNumber(0);
+    },
     filterMaterialId,
     setFilterMaterialId: (materialId: string) => {
       setFilterMaterialId(materialId);

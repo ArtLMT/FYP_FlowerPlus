@@ -5,7 +5,7 @@ import Button from "@/components/ui/Button";
 import OrderDetail, { formatMoney } from "@/features/admin/OrderDetail";
 import OrderStatusBadge from "@/features/admin/OrderStatusBadge";
 import { useOrderManager } from "@/features/admin/hooks/use-order-manager";
-import { formatAmount } from "@/features/admin/StockAlert";
+import { formatAmount, shortOrderId } from "@/features/admin/StockAlert";
 import { MANAGED_ORDER_STATUSES, ORDER_STATUS_LABELS } from "@/features/admin/order-labels";
 import type { ManagementOrderSummary, OrderStatus, OrderType } from "@/lib/services/orders";
 import type { OrderStock } from "@/lib/services/inventory";
@@ -69,6 +69,7 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
     onReload={m.reloadOrder}
     onAdvance={m.advance}
     onCancel={m.cancel}
+    onFailDelivery={m.failDelivery}
     onPropose={m.propose}
     onApprove={m.approve}
   />;
@@ -114,8 +115,12 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
       {m.loading ? <SkeletonRows label="Đang tải đơn hàng…" />
         : m.page?.content.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-border py-12 text-center text-sm text-text-muted">Không có đơn hàng phù hợp.</p>
           : m.page && <>
-            <div className="overflow-x-auto rounded-xl border border-neutral-border bg-white shadow-sm">
-              <table className="w-full min-w-[1240px] text-left text-sm">
+            {/* Below xl: one card per Order (phones and narrow laptops); the table from xl up. */}
+            <ul className="space-y-2.5 xl:hidden">
+              {m.page.content.map((order) => <li key={order.id}><OrderCard order={order} stock={stockByOrder?.get(order.id)} onOpen={() => openOrder(order.id)} /></li>)}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-xl border border-neutral-border bg-white shadow-sm xl:block">
+              <table className="w-full min-w-[920px] text-left text-sm">
                 <thead className="border-b border-neutral-border bg-neutral-canvas text-xs uppercase tracking-wider text-text-muted">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold">Mã đơn hàng</th>
@@ -146,7 +151,8 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
 function OrderRow({ order, stock, onOpen }: { order: ManagementOrderSummary; stock: OrderStock | undefined; onOpen: () => void }) {
   return <tr className="border-b border-neutral-border last:border-b-0 hover:bg-neutral-canvas/70">
     <td className="px-4 py-3">
-      <code className="whitespace-nowrap text-xs font-semibold text-text-primary">{order.id}</code>
+      {/* The short code; the full id is on the detail page. */}
+      <code title={order.id} className="whitespace-nowrap text-xs font-semibold text-text-primary">{shortOrderId(order.id)}</code>
       {order.type === "CUSTOM" && <p className="mt-1 text-xs font-bold text-primary-deep">Thiết kế riêng{order.status === "REQUESTED" && " · cần xử lý"}</p>}
     </td>
     <td className="whitespace-nowrap px-4 py-3 text-xs text-text-muted">{formatTime(order.createdAt)}</td>
@@ -164,9 +170,28 @@ function OrderRow({ order, stock, onOpen }: { order: ManagementOrderSummary; sto
  * stock alert, and in the chip's tooltip. Only Orders waiting for preparation have a stock answer;
  * the rest show a dash.
  */
-function StockBadge({ stock }: { stock: OrderStock | undefined }) {
+export function StockBadge({ stock }: { stock: OrderStock | undefined }) {
   if (!stock) return <span className="text-text-muted">—</span>;
   if (stock.canPrepare) return <span className="inline-flex whitespace-nowrap rounded-full bg-accent-sage-light/60 px-2.5 py-1 text-xs font-bold text-text-primary">Đủ</span>;
   const details = stock.shortages.map((shortage) => `${shortage.materialName}: thiếu ${formatAmount(shortage.shortBy, shortage.unitOfMeasure)}`).join("\n");
   return <span title={details} className="inline-flex whitespace-nowrap rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700">Thiếu {stock.shortages.length} loại</span>;
+}
+
+/** The same Order as a card, for screens too narrow for the table: the whole card opens the Order. */
+function OrderCard({ order, stock, onOpen }: { order: ManagementOrderSummary; stock: OrderStock | undefined; onOpen: () => void }) {
+  return <button type="button" onClick={onOpen} className="block w-full rounded-2xl border border-neutral-border bg-white px-4 py-3.5 text-left shadow-sm hover:border-primary">
+    <span className="flex items-start justify-between gap-3">
+      <span className="min-w-0">
+        <span className="block font-semibold text-text-primary">{order.recipientName}</span>
+        <span className="mt-0.5 block text-xs text-text-muted">{shortOrderId(order.id)} · {formatTime(order.createdAt)}</span>
+      </span>
+      <OrderStatusBadge status={order.status} />
+    </span>
+    {order.type === "CUSTOM" && <span className="mt-1.5 block text-xs font-bold text-primary-deep">Thiết kế riêng{order.status === "REQUESTED" && " · cần xử lý"}</span>}
+    <span className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-neutral-border pt-2.5 text-sm">
+      <span className="min-w-0 flex-1 basis-40 text-text-secondary">{order.deliveryWishText ?? "Khách không chọn giờ giao"}</span>
+      <StockBadge stock={stock} />
+      <span className="font-semibold tabular-nums text-text-primary">{formatMoney(order.total)}</span>
+    </span>
+  </button>;
 }

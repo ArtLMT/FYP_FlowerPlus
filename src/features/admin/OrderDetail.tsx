@@ -11,10 +11,11 @@ import GhnJourney from "@/features/admin/GhnJourney";
 import { formatAmount, shortOrderId } from "@/features/admin/StockAlert";
 import { useStaffNames } from "@/features/admin/hooks/use-staff-names";
 import { useResource } from "@/lib/hooks/use-resource";
-import { ADVANCE_LABELS, ORDER_STATUS_LABELS } from "@/features/admin/order-labels";
+import { ADVANCE_LABELS, FAILED_DELIVERY_REASONS, ORDER_STATUS_LABELS } from "@/features/admin/order-labels";
+import { productTypeLabel } from "@/features/admin/product-labels";
 import type { OrderStock } from "@/lib/services/inventory";
 import type { ProposalInput } from "@/lib/services/custom-orders";
-import { getBuyerContact, type CourierInput, type ManagementOrder } from "@/lib/services/orders";
+import { getBuyerContact, type CourierInput, type FailedDeliveryReason, type ManagementOrder } from "@/lib/services/orders";
 import { formatShopDateTime } from "@/lib/utils";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 
@@ -45,6 +46,7 @@ export default function OrderDetail({
   onReload,
   onAdvance,
   onCancel,
+  onFailDelivery,
   onPropose,
   onApprove,
 }: {
@@ -61,12 +63,14 @@ export default function OrderDetail({
   onBack: () => void;
   onReload: () => void;
   onAdvance: (courier?: CourierInput) => Promise<boolean>;
-  onCancel: (note: string) => Promise<boolean>;
+  onCancel: (note: string, requestedByCustomer: boolean) => Promise<boolean>;
+  onFailDelivery: (reason: FailedDeliveryReason, note: string) => Promise<boolean>;
   onPropose: (basedOnTermsNo: number, input: ProposalInput) => Promise<boolean>;
   onApprove: (termsNo: number) => Promise<boolean>;
 }) {
   const [cancelling, setCancelling] = useState(false);
   const [askingCourier, setAskingCourier] = useState(false);
+  const [failing, setFailing] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const nameOf = useStaffNames(order?.history.map((entry) => entry.changedBy) ?? []);
   // The buyer, to confirm with: the recipient of a gift should not be the one called.
@@ -92,6 +96,10 @@ export default function OrderDetail({
 
   // The prompt closes by itself once the Order can no longer be cancelled (changed meanwhile).
   const showCancelDialog = cancelling && order.canCancel;
+  const showFailDialog = failing && order.canFailDelivery;
+  const failure = order.status === "FAILED_DELIVERY"
+    ? order.history.findLast((entry) => entry.newStatus === "FAILED_DELIVERY")
+    : undefined;
   const cancellation = order.status === "CANCELLED"
     ? order.history.findLast((entry) => entry.newStatus === "CANCELLED")
     : undefined;
@@ -111,16 +119,18 @@ export default function OrderDetail({
         </p>
         <p className="mt-1 break-all font-mono text-xs text-text-muted">{order.id}</p>
       </div>
-      {(order.canCancel || order.nextStatus) && <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      {(order.canCancel || order.canFailDelivery || order.nextStatus) && <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {order.canFailDelivery && <Button type="button" disabled={saving} onClick={() => setFailing(true)} className="min-h-11 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Giao không thành công</Button>}
         {order.canCancel && <Button type="button" disabled={saving} onClick={() => setCancelling(true)} className="min-h-11 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Hủy đơn</Button>}
-        {order.nextStatus && <Button type="button" disabled={saving} onClick={() => { if (order.needsCourier) setAskingCourier(true); else void onAdvance(); }} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">{saving && !showCancelDialog && !askingCourier ? "Đang cập nhật…" : ADVANCE_LABELS[order.status] ?? "Chuyển bước tiếp theo"}</Button>}
+        {order.nextStatus && <Button type="button" disabled={saving} onClick={() => { if (order.needsCourier) setAskingCourier(true); else void onAdvance(); }} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">{saving && !showCancelDialog && !showFailDialog && !askingCourier ? "Đang cập nhật…" : ADVANCE_LABELS[order.status] ?? "Chuyển bước tiếp theo"}</Button>}
       </div>}
     </div>
 
     {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-    <FeedbackToast feedback={showCancelDialog ? null : feedback} />
+    <FeedbackToast feedback={showCancelDialog || showFailDialog ? null : feedback} />
 
     {cancellation && <CancellationBlock entry={cancellation} order={order} viewerId={viewerId} nameOf={nameOf} />}
+    {failure && <FailedDeliveryBlock entry={failure} order={order} viewerId={viewerId} nameOf={nameOf} />}
 
     <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-5">
@@ -129,7 +139,7 @@ export default function OrderDetail({
         {/* Product lines and the Order total are intentionally one visual table. */}
         {order.lines.length > 0 && <Card title="Sản phẩm">
           <div className="-mx-4 -mb-4 sm:-mx-5 sm:-mb-5">
-            {order.lines.map((line, index) => <div key={line.productId ?? index} className="flex items-start justify-between gap-4 border-t border-neutral-border px-4 py-3 sm:px-5"><div className="min-w-0"><p className="font-semibold text-text-primary">{line.productName}</p><p className="mt-1 text-xs text-text-muted">{line.productType} · {line.quantity} sản phẩm × {formatMoney(line.unitPrice)}</p></div><p className="whitespace-nowrap font-semibold tabular-nums text-text-primary">{formatMoney(line.lineTotal)}</p></div>)}
+            {order.lines.map((line, index) => <div key={line.productId ?? index} className="flex items-start justify-between gap-4 border-t border-neutral-border px-4 py-3 sm:px-5"><div className="min-w-0"><p className="font-semibold text-text-primary">{line.productName}</p><p className="mt-1 text-xs text-text-muted">{line.productType && `${productTypeLabel(line.productType)} · `}{line.quantity} sản phẩm × {formatMoney(line.unitPrice)}</p></div><p className="whitespace-nowrap font-semibold tabular-nums text-text-primary">{formatMoney(line.lineTotal)}</p></div>)}
             {order.shippingFee > 0 && <div className="flex items-center justify-between border-t border-neutral-border px-4 py-3 sm:px-5"><span className="text-sm text-text-secondary">Phí giao hàng (GHN)</span><span className="tabular-nums text-text-primary">{formatMoney(order.shippingFee)}</span></div>}
             <div className="flex items-center justify-between border-t border-neutral-border bg-neutral-canvas/60 px-4 py-3 sm:px-5"><span className="text-sm font-semibold text-text-secondary">Tổng cộng</span><strong className="text-lg tabular-nums text-primary-deep">{formatMoney(order.total)}</strong></div>
           </div>
@@ -139,7 +149,7 @@ export default function OrderDetail({
           <ol className="space-y-4 border-l-2 border-neutral-border pl-4">
             {/* Newest first, like the GHN journey nested inside Đang giao and the customer's history. */}
             {[...order.history].reverse().map((entry, index) => <li key={`${entry.createdAt}-${index}`} className="relative">
-              <span className={`absolute -left-[21px] top-1 size-2.5 rounded-full ${entry.newStatus === "CANCELLED" ? "bg-red-700" : "bg-primary"}`} />
+              <span className={`absolute -left-[21px] top-1 size-2.5 rounded-full ${entry.newStatus === "CANCELLED" || entry.newStatus === "FAILED_DELIVERY" ? "bg-red-700" : "bg-primary"}`} />
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-semibold text-text-primary">{ORDER_STATUS_LABELS[entry.newStatus]}</span>
                 <span className="text-xs text-text-muted">{formatShopDateTime(entry.createdAt)} · {actorOf(entry, order, viewerId, nameOf).short}</span>
@@ -198,6 +208,8 @@ export default function OrderDetail({
 
     {askingCourier && order.needsCourier && <CourierDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setAskingCourier(false)} onSubmit={onAdvance} />}
 
+    {showFailDialog && <FailDeliveryDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setFailing(false)} onSubmit={onFailDelivery} />}
+
     {showCancelDialog &&<CancelOrderDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setCancelling(false)} onCancel={onCancel} />}
   </div>;
 }
@@ -230,6 +242,66 @@ function CancellationBlock({ entry, order, viewerId, nameOf }: { entry: HistoryE
   </section>;
 }
 
+/** Who recorded the failed delivery, when, and the reason with any note (BR-STATUS-11). */
+function FailedDeliveryBlock({ entry, order, viewerId, nameOf }: { entry: HistoryEntry; order: ManagementOrder; viewerId: string | undefined; nameOf: StaffNameOf }) {
+  const reason = FAILED_DELIVERY_REASONS.find((option) => option.value === order.failedDeliveryReason);
+  return <section aria-labelledby="order-failure-heading" className="rounded-xl border border-red-200 bg-red-50/60 p-4 sm:p-5">
+    <h3 id="order-failure-heading" className="font-serif text-lg font-semibold text-red-800">Giao hàng không thành công</h3>
+    <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+      <Field label="Người ghi nhận"><strong>{actorOf(entry, order, viewerId, nameOf).long}</strong></Field>
+      <Field label="Thời điểm">{formatShopDateTime(entry.createdAt)}</Field>
+      <Field label="Lỗi thuộc về">{reason ? (reason.customerFault ? "Khách hàng" : "Cửa hàng / vận chuyển") : "—"}</Field>
+    </dl>
+    <p className="mt-4 text-[10px] font-bold uppercase tracking-wider text-text-muted">Lý do</p>
+    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-primary">{entry.note || reason?.label || "—"}</p>
+    <p className="mt-3 text-xs text-text-muted">Đơn đã kết thúc. Hoa không được trả lại kho tự động; món còn nguyên (ví dụ bình) nhập lại bằng điều chỉnh kho.</p>
+  </section>;
+}
+
+/** Delivering → Failed Delivery: one reason from the fixed list, plus an optional note. */
+function FailDeliveryDialog({ saving, error, onClose, onSubmit }: {
+  saving: boolean;
+  error: string;
+  onClose: () => void;
+  onSubmit: (reason: FailedDeliveryReason, note: string) => Promise<boolean>;
+}) {
+  const [reason, setReason] = useState<FailedDeliveryReason | "">("");
+  const [note, setNote] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reason) return;
+    setSubmitted(true);
+    if (await onSubmit(reason, note.trim())) onClose();
+  }
+
+  return <ModalDialog
+    title="Giao hàng không thành công"
+    onClose={() => { if (!saving) onClose(); }}
+    footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <Button type="button" disabled={saving} onClick={onClose} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Quay lại</Button>
+      <Button type="submit" form="fail-delivery-form" disabled={saving || !reason} className="min-h-11 rounded-lg bg-red-700 px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang lưu…" : "Xác nhận giao không thành công"}</Button>
+    </div>}
+  >
+    <form id="fail-delivery-form" onSubmit={(event) => void submit(event)} className="space-y-3">
+      <p className="text-sm text-text-muted">Đơn sẽ kết thúc ở trạng thái Giao thất bại và không thể chuyển tiếp. Lý do được lưu trong lịch sử đơn và khách hàng cũng thấy được.</p>
+      {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      <fieldset className="space-y-2">
+        <legend className="text-xs font-semibold text-text-secondary">Lý do</legend>
+        {FAILED_DELIVERY_REASONS.map((option) => <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-neutral-border px-3 text-sm has-[:checked]:border-red-300 has-[:checked]:bg-red-50/60">
+          <input type="radio" name="reason" value={option.value} checked={reason === option.value} onChange={() => setReason(option.value)} />
+          <span className="flex-1">{option.label}</span>
+          <span className="text-xs text-text-muted">{option.customerFault ? "lỗi khách" : "lỗi cửa hàng"}</span>
+        </label>)}
+      </fieldset>
+      <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Ghi chú (không bắt buộc)
+        <textarea rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ví dụ: gọi 3 lần không nghe máy" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
+      </label>
+    </form>
+  </ModalDialog>;
+}
+
 /** The materials this waiting Order still lacks; the stock alert at the top lists them for every Order. */
 function StockCard({ stock }: { stock: OrderStock }) {
   return <Card title="Nguyên liệu">
@@ -252,9 +324,10 @@ function CancelOrderDialog({ saving, error, onClose, onCancel }: {
   saving: boolean;
   error: string;
   onClose: () => void;
-  onCancel: (note: string) => Promise<boolean>;
+  onCancel: (note: string, requestedByCustomer: boolean) => Promise<boolean>;
 }) {
   const [note, setNote] = useState("");
+  const [initiator, setInitiator] = useState("");
   // The page's last message may be about something else (e.g. a refused confirm); show only this prompt's own.
   const [submitted, setSubmitted] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -264,9 +337,9 @@ function CancelOrderDialog({ saving, error, onClose, onCancel }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!note.trim()) return;
+    if (!note.trim() || !initiator) return;
     setSubmitted(true);
-    if (await onCancel(note.trim())) onClose();
+    if (await onCancel(note.trim(), initiator === "customer")) onClose();
   }
 
   return <ModalDialog
@@ -274,11 +347,17 @@ function CancelOrderDialog({ saving, error, onClose, onCancel }: {
     onClose={() => { if (!saving) onClose(); }}
     footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <Button type="button" disabled={saving} onClick={onClose} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Quay lại</Button>
-      <Button type="submit" form="cancel-order-form" disabled={saving || !note.trim()} className="min-h-11 rounded-lg bg-red-700 px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang hủy…" : "Xác nhận hủy đơn"}</Button>
+      <Button type="submit" form="cancel-order-form" disabled={saving || !note.trim() || !initiator} className="min-h-11 rounded-lg bg-red-700 px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang hủy…" : "Xác nhận hủy đơn"}</Button>
     </div>}
   >
     <form id="cancel-order-form" onSubmit={(event) => void submit(event)} className="space-y-3">
       <p className="text-sm text-text-muted">Lý do là bắt buộc. Nó được lưu trong lịch sử đơn hàng và khách hàng cũng thấy được.</p>
+      <label className="flex flex-col gap-1 text-sm font-semibold">Ai yêu cầu hủy?
+        <select required value={initiator} onChange={(event) => setInitiator(event.target.value)} className="min-h-11 rounded-lg border border-neutral-border px-3">
+          <option value="">Chọn người yêu cầu</option><option value="shop">Cửa hàng</option><option value="customer">Khách hàng</option>
+        </select>
+      </label>
+      <p className="text-sm text-text-secondary">{initiator === "customer" ? "Tài khoản Khách hàng nhận 1 điểm phạt. Nhân viên và Quản trị viên được miễn." : "Cửa hàng hủy không cộng điểm phạt cho khách."}</p>
       {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Lý do hủy đơn
         <textarea ref={noteRef} required rows={5} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Nhập lý do hủy đơn…" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />

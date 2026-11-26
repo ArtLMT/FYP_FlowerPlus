@@ -17,6 +17,7 @@ import ProductManager from "@/features/admin/ProductManager";
 import SaleManager from "@/features/admin/SaleManager";
 import VoucherManager from "@/features/admin/VoucherManager";
 import StaffManager from "@/features/admin/StaffManager";
+import CustomerPenaltyManager from "@/features/admin/CustomerPenaltyManager";
 import StockAlert from "@/features/admin/StockAlert";
 import { useSessionRestore } from "@/features/admin/hooks/use-session-restore";
 import { useStockShortages } from "@/features/admin/hooks/use-stock-shortages";
@@ -209,6 +210,7 @@ export default function AdminDashboard({
         {user && allowedDomains.length > 0 && domain === "transactions" && <TransactionLedger onOpenOrder={showOrder} onOpenBatches={showBatches} />}
         {user && user.role === "ADMIN" && domain === "finance" && <FinanceReport />}
         {user && user.role === "ADMIN" && domain === "users" && <StaffManager />}
+        {user && user.role === "ADMIN" && domain === "customers" && <CustomerPenaltyManager />}
         {user && user.role === "ADMIN" && domain === "addresses" && <AddressLookup />}
       </div>
     </div>

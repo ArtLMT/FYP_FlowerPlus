@@ -2,7 +2,7 @@
  * The shop's policy texts, shown at /policies/<slug>.
  *
  * Each sentence states what the shop does today. A rule that is decided but not built yet
- * (penalty points, online payment and refunds, failed delivery, the wish card) is left out on
+ * (online payment and refunds, the wish card) is left out on
  * purpose: add it here when the feature is built, not before.
  */
 
@@ -24,7 +24,7 @@ export interface Policy {
 }
 
 /** Shown under every title. Change it whenever a text below changes. */
-export const POLICY_UPDATED = "13/11/2026";
+export const POLICY_UPDATED = "25/11/2026";
 
 export const POLICY_ORDER: PolicySlug[] = ["terms", "privacy", "orders", "delivery"];
 
@@ -172,6 +172,15 @@ export const POLICIES: Record<PolicySlug, Policy> = {
           "Khi hủy, bạn cần ghi lý do.",
           "Cửa hàng cũng có thể hủy đơn trước khi chuẩn bị. Lý do được ghi trên trang đơn hàng của bạn.",
           "Đơn đã hủy không khôi phục được. Nếu vẫn muốn mua, bạn đặt một đơn mới.",
+        ],
+      },
+      {
+        heading: "Điểm phạt và tài khoản",
+        paragraphs: [
+          "Điểm phạt chỉ áp dụng cho tài khoản Khách hàng. Hủy đơn COD trước khi chuẩn bị cộng 1 điểm, kể cả khi nhờ nhân viên hủy. Cửa hàng tự hủy không cộng điểm.",
+          "Giao hàng thất bại do khách từ chối nhận, không liên lạc được hoặc sai địa chỉ cộng 6 điểm. Sự cố đơn vị vận chuyển hoặc hoa hỏng trong quá trình giao không cộng điểm.",
+          "Điểm hết hiệu lực sau 6 tháng. Đủ 12 điểm đang hiệu lực, tài khoản bị đình chỉ: không thể đặt đơn mới, gửi hoặc chấp nhận thiết kế riêng hay dùng voucher; vẫn có thể đăng nhập, xem và hủy đơn đủ điều kiện, dùng giỏ hàng và xem sổ địa chỉ.",
+          "Điểm hết hạn không tự gỡ đình chỉ. Quản trị viên xem xét việc gỡ đình chỉ hoặc khóa vĩnh viễn, ghi lại lý do. Gỡ đình chỉ không xóa điểm; lần vi phạm tiếp theo có thể làm tài khoản bị đình chỉ lại.",
         ],
       },
       {

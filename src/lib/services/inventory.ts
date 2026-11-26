@@ -137,8 +137,30 @@ export function adjustBatch(batchId: string, input: AdjustBatchInput) {
 }
 
 /** One page of batches, newest received first; optionally one material's only. */
-export function listBatches(query: { page: number; size: number; materialId?: string }) {
-  return api<Page<MaterialBatch>>(withQuery("/api/manage/inventory/batches", query));
+/** `expired`: false (default) lists batches still usable today; true lists only expired ones. */
+export function listBatches(query: { page: number; size: number; materialId?: string; expired?: boolean }) {
+  const { expired, ...rest } = query;
+  return api<Page<MaterialBatch>>(withQuery("/api/manage/inventory/batches", { ...rest, expired: expired ? "true" : undefined }));
+}
+
+/** One material's stock now, in its own unit. */
+export interface MaterialStock {
+  materialId: string;
+  materialName: string;
+  materialType: MaterialType;
+  unitOfMeasure: MaterialUnit;
+  materialStatus: MaterialStatus;
+  /** Not expired: what Preparing can take. */
+  usable: number;
+  /** The part of `usable` that expires today or tomorrow. */
+  expiringSoon: number;
+  /** Still on batches past their date, waiting to be adjusted out. */
+  expiredLeft: number;
+  expiredBatches: number;
+}
+
+export function getMaterialStock() {
+  return api<MaterialStock[]>("/api/manage/inventory/stock");
 }
 
 /**

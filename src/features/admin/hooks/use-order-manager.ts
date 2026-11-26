@@ -4,9 +4,11 @@ import { useResource } from "@/lib/hooks/use-resource";
 import {
   advanceManagementOrder,
   cancelManagementOrder,
+  failManagementDelivery,
   getManagementOrder,
   listManagementOrders,
   type CourierInput,
+  type FailedDeliveryReason,
   type ManagementOrder,
   type OrderStatus,
   type OrderType,
@@ -126,10 +128,16 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
         ? mutate(() => advanceManagementOrder(shown.id, shown.status, courier), "Đã chuyển đơn hàng sang bước tiếp theo.")
         : Promise.resolve(false);
     },
-    cancel: (note: string) => {
+    cancel: (note: string, requestedByCustomer: boolean) => {
       const shown = order;
       return shown
-        ? mutate(() => cancelManagementOrder(shown.id, note, shown.status), "Đã hủy đơn hàng.")
+        ? mutate(() => cancelManagementOrder(shown.id, note, shown.status, requestedByCustomer), "Đã hủy đơn hàng.")
+        : Promise.resolve(false);
+    },
+    failDelivery: (reason: FailedDeliveryReason, note: string) => {
+      const shown = order;
+      return shown
+        ? mutate(() => failManagementDelivery(shown.id, reason, note, shown.status), "Đã ghi nhận giao hàng không thành công.")
         : Promise.resolve(false);
     },
     propose: (basedOnTermsNo: number, input: ProposalInput) => {

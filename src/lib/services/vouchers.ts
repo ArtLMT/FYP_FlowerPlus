@@ -1,5 +1,6 @@
 import { api, withQuery, type Page } from "@/lib/api";
-import { groupFieldErrors, type ErrorMessages, type ValidationFieldError } from "@/lib/api/errors";
+import { groupFieldErrors, type ApiError, type ErrorMessages, type ValidationFieldError } from "@/lib/api/errors";
+import { formatVND } from "@/lib/utils";
 
 export type VoucherAudience = "PUBLIC" | "ASSIGNED";
 export type VoucherStatus = "ACTIVE" | "INACTIVE";
@@ -52,8 +53,12 @@ function voucherFieldMessage({ field, rule }: ValidationFieldError): string {
       return "Hãy nhập mã voucher.";
     case "discountType": return "Hãy chọn loại giảm giá.";
     case "discountValue":
-      return rule === "Range" ? "Giảm theo phần trăm phải từ 1 đến 100." : "Giá trị giảm phải là số nguyên lớn hơn 0.";
-    case "minimumOrderAmount": return "Đơn tối thiểu phải là số nguyên từ 0 trở lên.";
+      if (rule === "Range") return "Giảm theo phần trăm phải từ 1 đến 100.";
+      // PROM-BUG-02: a 13-digit value used to read as "lớn hơn 0".
+      if (rule === "Digits") return "Giá trị giảm quá lớn (tối đa 12 chữ số).";
+      return "Giá trị giảm phải là số nguyên lớn hơn 0.";
+    case "minimumOrderAmount":
+      return rule === "Digits" ? "Đơn tối thiểu quá lớn (tối đa 12 chữ số)." : "Đơn tối thiểu phải là số nguyên từ 0 trở lên.";
     case "maxRedemptions": return "Giới hạn lượt phải lớn hơn 0, hoặc để trống nếu không giới hạn.";
     case "activeFrom": return "Hãy chọn thời điểm bắt đầu.";
     case "expiresOn":
@@ -66,9 +71,27 @@ function voucherFieldMessage({ field, rule }: ValidationFieldError): string {
   }
 }
 
+/**
+ * Why a voucher can't be used (PROM-BUG-03). The server gives a reason only for a voucher the customer
+ * may see; an unknown code or someone else's assigned voucher keeps the generic message.
+ */
+export function voucherRefusalMessage(error: ApiError): string {
+  const { reason, amountShort } = error.details as { reason?: string; amountShort?: number };
+  switch (reason) {
+    case "BELOW_MINIMUM":
+      return typeof amountShort === "number"
+        ? `Đơn hàng chưa đạt giá trị tối thiểu. Mua thêm ${formatVND(amountShort)} để dùng mã này.`
+        : "Đơn hàng chưa đạt giá trị tối thiểu của mã này.";
+    case "NOT_STARTED": return "Mã giảm giá này chưa đến thời gian áp dụng.";
+    case "EXPIRED": return "Mã giảm giá này đã hết hạn.";
+    case "INACTIVE": return "Mã giảm giá này hiện không còn áp dụng.";
+    default: return "Mã giảm giá không áp dụng cho giỏ hàng này.";
+  }
+}
+
 const voucherErrors: ErrorMessages = {
   codes: {
-    VOUCHER_NOT_APPLICABLE: "Mã giảm giá không áp dụng cho giỏ hàng này.",
+    VOUCHER_NOT_APPLICABLE: voucherRefusalMessage,
     VOUCHER_LIMIT_REACHED: "Mã giảm giá đã hết lượt sử dụng.",
     VOUCHER_ALREADY_USED: "Bạn đã dùng mã giảm giá này rồi. Mỗi khách chỉ dùng được một lần.",
     VOUCHER_INVALID_STATE: "Trạng thái mã giảm giá đã thay đổi. Hãy tải lại.",

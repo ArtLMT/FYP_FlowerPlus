@@ -11,6 +11,8 @@ import { formatCalendarDate, formatVND, instantToShopWallTime, shopToday, shopWa
 
 const INPUT = "min-h-11 rounded-lg border border-neutral-border bg-white px-3 py-2 text-sm font-normal text-text-primary outline-none focus:border-primary disabled:bg-neutral-canvas disabled:text-text-muted";
 const LABEL = "flex flex-col gap-1 text-sm font-semibold text-text-secondary";
+/** The amount columns are NUMERIC(12,0): at most 12 digits (PROM-BUG-02). */
+const MAX_AMOUNT = "999999999999";
 const PRIMARY = "min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-white hover:bg-primary-hover";
 const SECONDARY = "min-h-11 rounded-lg border border-neutral-border bg-white px-4 text-sm font-semibold text-text-primary hover:border-primary";
 
@@ -129,7 +131,7 @@ export default function VoucherManager() {
   return <div className="space-y-6">
     <form onSubmit={create} className="grid gap-3 rounded-2xl border border-neutral-border bg-white p-5 shadow-sm sm:grid-cols-2 xl:grid-cols-3">
       <h2 className="font-serif text-2xl sm:col-span-2 xl:col-span-3">Tạo voucher</h2>
-      {fields.map(([key, label, type]) => <label key={key} className={LABEL}>{label}<input required={key !== "activeFrom"} type={type} min={type === "number" ? "0" : key === "expiresOn" ? shopToday() : undefined} step={type === "number" ? "1" : undefined} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className={INPUT} /></label>)}
+      {fields.map(([key, label, type]) => <label key={key} className={LABEL}>{label}<input required={key !== "activeFrom"} type={type} min={type === "number" ? "0" : key === "expiresOn" ? shopToday() : undefined} step={type === "number" ? "1" : undefined} max={type === "number" ? MAX_AMOUNT : undefined} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} className={INPUT} /></label>)}
       <label className={LABEL}>Giới hạn tổng lượt
         <input type="number" min="1" step="1" value={form.maxRedemptions} onChange={(event) => setForm({ ...form, maxRedemptions: event.target.value })} placeholder="Để trống = không giới hạn" className={INPUT} />
       </label>
@@ -174,8 +176,8 @@ export default function VoucherManager() {
           {voucher.state === "EXPIRED" && <p className="m-0 rounded-lg bg-white px-3 py-2 text-sm text-text-secondary sm:col-span-2">Chọn ngày hết hạn mới để dùng lại mã {voucher.code}. Sau khi lưu, mã ở trạng thái “Chưa kích hoạt” cho đến khi bạn bấm “Kích hoạt”.</p>}
           {locked && <p className="m-0 text-xs text-text-muted sm:col-span-2">Mã đã được dùng trên đơn hàng, nên loại, giá trị, đơn tối thiểu, đối tượng và thời điểm bắt đầu không đổi được. Ngày hết hạn và giới hạn vẫn sửa được.</p>}
           <label className={LABEL}>Loại giảm<select disabled={locked} value={editingThis.discountType} onChange={(event) => setEditing({ ...editingThis, discountType: event.target.value })} className={INPUT}><option value="FIXED">Số tiền</option><option value="PERCENTAGE">Phần trăm</option></select></label>
-          <label className={LABEL}>Giá trị giảm<input disabled={locked} required type="number" min="0" step="1" value={editingThis.discountValue} onChange={(event) => setEditing({ ...editingThis, discountValue: event.target.value })} className={INPUT} /></label>
-          <label className={LABEL}>Đơn tối thiểu (đ)<input disabled={locked} required type="number" min="0" step="1" value={editingThis.minimumOrderAmount} onChange={(event) => setEditing({ ...editingThis, minimumOrderAmount: event.target.value })} className={INPUT} /></label>
+          <label className={LABEL}>Giá trị giảm<input disabled={locked} required type="number" min="0" max={MAX_AMOUNT} step="1" value={editingThis.discountValue} onChange={(event) => setEditing({ ...editingThis, discountValue: event.target.value })} className={INPUT} /></label>
+          <label className={LABEL}>Đơn tối thiểu (đ)<input disabled={locked} required type="number" min="0" max={MAX_AMOUNT} step="1" value={editingThis.minimumOrderAmount} onChange={(event) => setEditing({ ...editingThis, minimumOrderAmount: event.target.value })} className={INPUT} /></label>
           <label className={LABEL}>Bắt đầu (giờ Việt Nam)<input disabled={locked} required type="datetime-local" value={editingThis.activeFrom} onChange={(event) => setEditing({ ...editingThis, activeFrom: event.target.value })} className={INPUT} /></label>
           <label className={LABEL}>{voucher.state === "EXPIRED" ? "Ngày hết hạn mới" : "Ngày hết hạn"}<input required type="date" min={voucher.state === "EXPIRED" ? shopToday() : undefined} autoFocus={voucher.state === "EXPIRED"} value={editingThis.expiresOn} onChange={(event) => setEditing({ ...editingThis, expiresOn: event.target.value })} className={INPUT} /></label>
           <label className={LABEL}>Giới hạn tổng lượt<input type="number" min="1" step="1" autoFocus={voucher.state === "EXHAUSTED"} value={editingThis.maxRedemptions} onChange={(event) => setEditing({ ...editingThis, maxRedemptions: event.target.value })} placeholder="Để trống = không giới hạn" className={INPUT} /></label>

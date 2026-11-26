@@ -10,7 +10,14 @@ const MAX_AGE_MS = 10 * 60 * 1000;
 
 /** Only a path on this site, so a crafted link cannot send anyone away: "/custom" yes, "//x.com" no. */
 export function safeReturnPath(raw: string | null | undefined): string | null {
-  return raw && /^\/(?![/\\])/.test(raw) ? raw : null;
+  // URL parsing strips tabs/newlines and treats backslashes as slashes before choosing a host.
+  if (!raw || !raw.startsWith("/") || /[\u0000-\u0020\u007f\\]/.test(raw)) return null;
+  try {
+    const base = "https://flowerplus.invalid";
+    return new URL(raw, base).origin === base ? raw : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The `?next=` of the current page, if it is safe. Browser only. */

@@ -4,7 +4,8 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import BottomNav from "@/components/layout/BottomNav";
 import { useAccount } from "@/features/account/account-context";
-import { ACCOUNT_SECTIONS } from "@/features/account/sections";
+import { ACCOUNT_SECTIONS, NOTIFICATIONS_HREF } from "@/features/account/sections";
+import UnreadPill from "@/features/notifications/components/UnreadPill";
 import { useDesktopRedirect } from "@/features/account/hooks/use-desktop-redirect";
 import { useSignOut } from "@/features/account/hooks/use-sign-out";
 
@@ -70,6 +71,7 @@ export default function ProfilePage() {
               <span className="flex-1 text-left font-sans text-[19px] text-text-primary">
                 {label}
               </span>
+              {href === NOTIFICATIONS_HREF && <UnreadPill />}
               <span className="material-symbols-outlined text-text-muted">chevron_right</span>
             </Link>
           ))}

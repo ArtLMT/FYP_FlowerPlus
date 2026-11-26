@@ -35,6 +35,7 @@ export default function LoginPage() {
     <div className={wrapperClassName}>
       <input type={pwType} value={form.password} onChange={(e) => form.setPassword(e.target.value)} placeholder="Mật khẩu" className={`${FIELD} pr-8`} aria-label="Mật khẩu" />
       <Button
+        type="button"
         onClick={form.toggleShowPassword}
         className="absolute right-0 top-1 p-1 text-text-secondary"
         aria-label={form.showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
@@ -47,8 +48,14 @@ export default function LoginPage() {
   );
 
   return (
-    <div className="min-h-dvh bg-neutral-canvas flex items-start justify-center px-5 pt-9 pb-16 md:items-center md:pt-16">
-      <div className="w-full max-w-[380px] bg-neutral-surface border border-neutral-border rounded-3xl px-9 pt-11 pb-14 md:max-w-[840px] md:p-0 md:flex md:overflow-hidden">
+    <div className="min-h-dvh bg-neutral-canvas flex items-start justify-center px-5 pt-5 pb-16 md:items-center md:pt-16">
+      <div className="w-full max-w-[380px] md:max-w-[840px]">
+      {/* The page has no site header, so this is the way back to the shop (decision record 2026-11-22). */}
+      <Link href="/" className="mb-3 inline-flex min-h-11 items-center gap-1.5 font-sans text-body-sm font-semibold text-text-secondary hover:text-primary">
+        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        Về cửa hàng
+      </Link>
+      <div className="w-full bg-neutral-surface border border-neutral-border rounded-3xl px-9 pt-11 pb-14 md:p-0 md:flex md:overflow-hidden">
         {/* Desktop brand panel (left half) */}
         <div className="hidden md:flex md:w-1/2 md:flex-col md:justify-center bg-primary text-white p-12">
           <p className="font-serif font-medium text-[52px] leading-[1.05] tracking-heading m-0">
@@ -87,7 +94,15 @@ export default function LoginPage() {
 
         {/* LOGIN */}
         {form.tab === "login" && (
-          <div className="pt-[30px]">
+          // A form so Enter submits; noValidate keeps the app's own error messages instead of the browser's.
+          <form
+            noValidate
+            className="pt-[30px]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (form.canLogin) void form.submitLogin();
+            }}
+          >
             {/* Email field, password field, "Quên mật khẩu?" link, and "ĐĂNG NHẬP" button. */}
             <div className="mb-[30px]">
               <input type="email" value={form.email} onChange={(e) => form.setEmail(e.target.value)} placeholder="Email" className={FIELD} aria-label="Email" />
@@ -99,18 +114,25 @@ export default function LoginPage() {
               </Link>
             </div>
             <Button
-              onClick={() => void form.submitLogin()}
+              type="submit"
               disabled={!form.canLogin}
               className="block w-full text-center bg-primary text-white rounded-lg py-[17px] font-sans font-bold text-body-sm tracking-[0.1em] hover:bg-primary-hover transition-colors"
             >
               ĐĂNG NHẬP
             </Button>
-          </div>
+          </form>
         )}
 
         {/* REGISTER */}
         {form.tab === "register" && (
-          <div className="pt-[30px]">
+          <form
+            noValidate
+            className="pt-[30px]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (form.canRegister) void form.submitRegister();
+            }}
+          >
             {/* Full name, email, password, confirm password, terms checkbox, and "TẠO TÀI KHOẢN" button. */}
             <div className="mb-[26px]">
               <input type="text" value={form.fullName} onChange={(e) => form.setFullName(e.target.value)} placeholder="Họ và tên" className={FIELD} aria-label="Họ và tên" />
@@ -132,13 +154,13 @@ export default function LoginPage() {
               </span>
             </label>
             <Button
-              onClick={() => void form.submitRegister()}
+              type="submit"
               disabled={!form.canRegister}
               className="block w-full text-center bg-primary text-white rounded-lg py-[17px] font-sans font-bold text-body-sm tracking-[0.1em] hover:bg-primary-hover transition-colors"
             >
               TẠO TÀI KHOẢN
             </Button>
-          </div>
+          </form>
         )}
 
         {/* Login/register error message. */}
@@ -170,6 +192,7 @@ export default function LoginPage() {
         </p>
         </div>
         {/* end form column */}
+      </div>
       </div>
     </div>
   );

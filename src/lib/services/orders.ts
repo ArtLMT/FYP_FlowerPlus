@@ -1,6 +1,7 @@
 import { api, groupFieldErrors, path, withQuery, type ErrorMessages, type Page } from "@/lib/api";
 import type { MaterialType, MaterialUnit } from "@/lib/services/materials";
 import type { PublicProductType } from "@/lib/services/products";
+import { voucherRefusalMessage } from "@/lib/services/vouchers";
 
 export type OrderStatus =
   | "AWAITING_PAYMENT"
@@ -209,7 +210,12 @@ export interface PlaceOrderInput {
  * COD checkout. The reviewed total is sent only as a stale-price guard; the server recalculates it.
  */
 export const placeOrder = (input: PlaceOrderInput) =>
-  api<PlacedOrder>("/api/orders", { method: "POST", body: input });
+  api<PlacedOrder>("/api/orders", {
+    method: "POST",
+    body: input,
+    // Everything else uses the shared wording; a voucher refusal says why (PROM-BUG-03).
+    errors: { codes: { VOUCHER_NOT_APPLICABLE: voucherRefusalMessage } },
+  });
 
 /** Backend contract used by the Admin Order table; this file intentionally contains no UI. */
 export interface ManagementOrderSummary {
@@ -227,8 +233,19 @@ export interface ManagementOrderSummary {
   createdAt: string;
 }
 
+/** The fixed list a failed delivery is recorded with (BR-STATUS-11). */
+export type FailedDeliveryReason =
+  | "CUSTOMER_REFUSED"
+  | "CUSTOMER_UNREACHABLE"
+  | "WRONG_ADDRESS"
+  | "COURIER_PROBLEM"
+  | "DAMAGED_IN_TRANSIT";
+
 export interface ManagementOrder extends ManagementOrderSummary {
   customerId: string;
+  /** Only an order being delivered can fail (BR-STATUS-05). */
+  canFailDelivery: boolean;
+  failedDeliveryReason: FailedDeliveryReason | null;
   custom: CustomOrderDetails | null;
   customerNote: string | null;
   address: { recipientName: string; recipientPhone: string; deliveryAddress: string };
@@ -377,10 +394,19 @@ export function advanceManagementOrder(id: string, expectedStatus: OrderStatus, 
   });
 }
 
-export function cancelManagementOrder(id: string, note: string, expectedStatus: OrderStatus) {
+/** Delivering → Failed Delivery, final (BR-STATUS-10). The note is optional detail. */
+export function failManagementDelivery(id: string, reason: FailedDeliveryReason, note: string, expectedStatus: OrderStatus) {
+  return api<ManagementOrder>(path`/api/manage/orders/${id}/failed-delivery`, {
+    method: "POST",
+    body: { reason, note: note || null, expectedStatus },
+    errors: managementErrors,
+  });
+}
+
+export function cancelManagementOrder(id: string, note: string, expectedStatus: OrderStatus, requestedByCustomer = false) {
   return api<ManagementOrder>(path`/api/manage/orders/${id}/cancel`, {
     method: "POST",
-    body: { note, expectedStatus },
+    body: { note, expectedStatus, requestedByCustomer },
     errors: managementErrors,
   });
 }

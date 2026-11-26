@@ -19,6 +19,8 @@ import {
 } from "@/features/account/order-status";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import { useResource } from "@/lib/hooks/use-resource";
+import { useAccount } from "@/features/account/account-context";
+import { getMyPenalties } from "@/lib/services/penalties";
 import { cancelMyOrder, getMyOrder, getMyTracking, type CustomerOrder, type CustomerOrderStatus } from "@/lib/services/orders";
 import { formatShopDateTime, formatVND } from "@/lib/utils";
 import { SkeletonRows } from "@/components/ui/Skeleton";
@@ -264,6 +266,8 @@ function CancelOrderDialog({
   onStale: () => void;
 }) {
   const [note, setNote] = useState("");
+  const account = useAccount();
+  const points = useResource(() => getMyPenalties(), account.role === "CUSTOMER" ? `cancel-points:${orderId}` : null);
   const { busy, error, run } = useAsyncAction();
   const { showToast } = useToast();
 
@@ -304,6 +308,7 @@ function CancelOrderDialog({
         <p className="m-0 text-sm text-text-muted">
           Đơn hàng sẽ bị hủy và không thể khôi phục. Lý do hủy là bắt buộc và sẽ được lưu trong lịch sử đơn hàng.
         </p>
+        {account.role === "CUSTOMER" && <p className="text-sm font-semibold text-amber-800">Hủy đơn này cộng 1 điểm phạt.{points.data ? ` Bạn đang có ${points.data.activePoints} điểm; từ 12 điểm tài khoản sẽ bị đình chỉ.` : " Từ 12 điểm tài khoản sẽ bị đình chỉ."}</p>}
         <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">
           Lý do hủy đơn
           <textarea

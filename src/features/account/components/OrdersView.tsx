@@ -161,7 +161,8 @@ function OrderCard({ order }: { order: CustomerOrderSummary }) {
         </div>
         <div className="text-right">
           <p className="font-sans font-bold text-label uppercase tracking-badge text-text-muted m-0">
-            Tổng · {order.itemCount} món
+            {/* A custom request has no line until approved, but it is still one bouquet. */}
+            Tổng · {!line && order.type === "CUSTOM" ? 1 : order.itemCount} món
           </p>
           <p className="font-serif font-medium text-heading-md text-primary-deep leading-none m-0">
             {formatVND(order.total)}

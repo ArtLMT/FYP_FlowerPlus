@@ -74,7 +74,10 @@ export default function TransactionLedger({ onOpenOrder, onOpenBatches }: {
       {/* Read-only transaction table, including its loading and empty states. */}
       {list.loading && !page ? <SkeletonRows label="Đang tải giao dịch…" />
         : page?.content.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-border py-10 text-center text-sm text-text-muted">Chưa có giao dịch nào.</p>
-          : page && <div className="overflow-x-auto rounded-xl border border-neutral-border bg-white shadow-sm">
+          : page && <>
+          {/* Phones: one card per entry; the table from md up. */}
+          <ul className="space-y-2.5 md:hidden">{page.content.map((transaction) => <li key={transaction.id}><TransactionCard transaction={transaction} onOpenOrder={onOpenOrder} onOpenBatches={onOpenBatches} /></li>)}</ul>
+          <div className="hidden overflow-x-auto rounded-xl border border-neutral-border bg-white shadow-sm md:block">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-b border-neutral-border bg-neutral-canvas text-xs uppercase tracking-wider text-text-muted text-center">
                 <tr>
@@ -89,7 +92,7 @@ export default function TransactionLedger({ onOpenOrder, onOpenBatches }: {
               </thead>
               <tbody className={"text-center"}>{page.content.map((transaction) => <TransactionRow key={transaction.id} transaction={transaction} onOpenOrder={onOpenOrder} onOpenBatches={onOpenBatches} />)}</tbody>
             </table>
-          </div>}
+          </div></>}
 
       {/* Ledger pagination. */}
       {page && page.totalPages > 1 && <div className="flex items-center justify-between border-t border-neutral-border pt-5">
@@ -154,4 +157,32 @@ function NoteCell({ note }: { note: string }) {
       </Button>}
     </div>
   );
+}
+
+/** The same entry as a card on phones. */
+function TransactionCard({ transaction, onOpenOrder, onOpenBatches }: {
+  transaction: InventoryTransaction;
+  onOpenOrder: (orderId: string) => void;
+  onOpenBatches: (materialId: string) => void;
+}) {
+  const { orderId } = transaction;
+  const amount = Number(transaction.quantity);
+  const quantity = `${transaction.type === "ADJUSTED" && amount > 0 ? "+" : ""}${amount.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}`;
+  return <article className="rounded-2xl border border-neutral-border bg-white p-4 shadow-sm">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="m-0 font-semibold text-text-primary">{transaction.materialName}</p>
+        <p className="m-0 mt-0.5 text-xs text-text-muted">{formatShopDateTime(transaction.createdAt)}</p>
+      </div>
+      <div className="shrink-0 text-right">
+        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${TYPE_STYLES[transaction.type]}`}>{TYPE_LABELS[transaction.type]}</span>
+        <p className="m-0 mt-1.5 font-bold tabular-nums text-text-primary">{quantity} <span className="text-xs font-normal text-text-muted">{MATERIAL_UNIT_LABELS[transaction.unitOfMeasure]}</span></p>
+      </div>
+    </div>
+    {transaction.note && <div className="mt-2 text-sm text-text-secondary"><NoteCell note={transaction.note} /></div>}
+    <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 border-t border-neutral-border pt-2.5 text-xs">
+      <Button type="button" onClick={() => onOpenBatches(transaction.materialId)} className="min-h-9 font-semibold text-primary-deep underline">Lô {shortId(transaction.materialBatchId)}</Button>
+      {orderId && <Button type="button" onClick={() => onOpenOrder(orderId)} className="min-h-9 font-semibold text-primary-deep underline">Đơn #{shortId(orderId)}</Button>}
+    </div>
+  </article>;
 }

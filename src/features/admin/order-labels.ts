@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@/lib/services/orders";
+import type { FailedDeliveryReason, OrderStatus } from "@/lib/services/orders";
 
 /** Change Order status labels, badge colours, and lifecycle button text in this file. */
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -53,4 +53,14 @@ export const MANAGED_ORDER_STATUSES: OrderStatus[] = [
   "DELIVERING",
   "COMPLETED",
   "CANCELLED",
+  "FAILED_DELIVERY",
+];
+
+/** Same wording the backend writes into the history note (FailedDeliveryReason.java). */
+export const FAILED_DELIVERY_REASONS: { value: FailedDeliveryReason; label: string; customerFault: boolean }[] = [
+  { value: "CUSTOMER_REFUSED", label: "Khách từ chối nhận hàng", customerFault: true },
+  { value: "CUSTOMER_UNREACHABLE", label: "Không liên lạc được người nhận", customerFault: true },
+  { value: "WRONG_ADDRESS", label: "Sai địa chỉ giao hàng", customerFault: true },
+  { value: "COURIER_PROBLEM", label: "Sự cố từ đơn vị vận chuyển", customerFault: false },
+  { value: "DAMAGED_IN_TRANSIT", label: "Hoa bị hư hỏng khi vận chuyển", customerFault: false },
 ];
