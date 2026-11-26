@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
-import Header from "@/components/layout/Header";
 import ProductDetailView from "@/features/catalog/components/ProductDetailView";
 import { getProduct, getRelatedProducts } from "@/lib/services/products";
 
 /**
  * Product detail page — /product/[id].
- * Loads the product and its related products, then renders the storefront Header and the
- * detail view. The gallery, info panel, add-to-cart controls, and related row live in
+ * Lives in the (storefront) group, so it gets the Header, Footer and chat button like the other
+ * shopping pages. On phones the tab bar hides itself here; the page's own buy bar takes its place.
+ * The gallery, buy box, detail sections and related row live in
  * `features/catalog/components/ProductDetailView.tsx`.
  */
 export default async function ProductPage({
@@ -19,11 +19,5 @@ export default async function ProductPage({
   if (!product) notFound();
   const related = await getRelatedProducts(product);
 
-  return (
-    <div className="min-h-dvh bg-neutral-canvas">
-      <Header />
-      {/* Gallery, product info, add-to-cart, and related products. */}
-      <ProductDetailView product={product} related={related} />
-    </div>
-  );
+  return <ProductDetailView product={product} related={related} />;
 }

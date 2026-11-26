@@ -16,16 +16,17 @@ export default function ProductImage({ src, alt, sizes, className, priority }: P
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   if (!src?.trim() || failedSrc === src) {
-    // Dark "no image yet" placeholder with a flower icon.
     return (
       <div
-        className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#111] text-white/75"
+        className="absolute inset-0 bg-[#111] text-white/75 [container-type:inline-size]"
         role={alt ? "img" : undefined}
         aria-label={alt ? `Chưa có ảnh: ${alt}` : undefined}
         aria-hidden={alt ? undefined : true}
       >
-        <span className="material-symbols-outlined" style={{ fontSize: 42 }} aria-hidden="true">local_florist</span>
-        <span className="font-sans text-[12px] tracking-wide" aria-hidden="true">CHƯA CÓ ẢNH</span>
+        <div className="flex h-full w-full flex-col items-center justify-center gap-[clamp(2px,5cqi,8px)] p-1 text-center" aria-hidden="true">
+          <span className="material-symbols-outlined shrink-0 leading-none" style={{ fontSize: "clamp(20px,40cqi,42px)" }}>local_florist</span>
+          <span className="w-full font-sans text-[clamp(8px,14cqi,12px)] leading-tight tracking-wide">CHƯA CÓ ẢNH</span>
+        </div>
       </div>
     );
   }

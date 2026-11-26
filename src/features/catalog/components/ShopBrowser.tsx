@@ -3,7 +3,7 @@
 import Button from "@/components/ui/Button";
 import FilterPanel from "@/features/catalog/components/FilterPanel";
 import ProductCard from "@/features/catalog/components/ProductCard";
-import { sectionsByArrangement, type Filters } from "@/features/catalog/filters";
+import { sectionsByArrangement, SORT_OPTIONS, type Filters, type ShopSort } from "@/features/catalog/filters";
 import { useShopFilters } from "@/features/catalog/hooks/use-shop-filters";
 import type { PublicProductSummary } from "@/lib/services/products";
 
@@ -16,13 +16,15 @@ import type { PublicProductSummary } from "@/lib/services/products";
 export default function ShopBrowser({
   products,
   initial,
+  initialSort = "newest",
   query = "",
 }: {
   products: PublicProductSummary[];
   initial: Filters;
+  initialSort?: ShopSort;
   query?: string;
 }) {
-  const shop = useShopFilters(products, initial, query);
+  const shop = useShopFilters(products, initial, query, initialSort);
   const { filters, visible, toggle, clear, clearQuery, drawerOpen } = shop;
   const count = shop.activeCount;
   // Browsing is split by arrangement style (BR-PROD-22) unless the customer already picked styles,
@@ -30,7 +32,7 @@ export default function ShopBrowser({
   const sections = sectionsByArrangement(visible);
   const sectioned = filters.arrangement.length === 0 && sections.length > 1;
   const grid = (items: PublicProductSummary[]) => (
-    <div className="grid grid-cols-2 md:grid-cols-3 gap-[14px] md:gap-[22px]">
+    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-5">
       {items.map((p) => (
         <ProductCard key={p.id} product={p} />
       ))}
@@ -61,27 +63,41 @@ export default function ShopBrowser({
           </div>
         )}
 
-        {/* Toolbar: count + (mobile) filter button + (desktop) clear */}
-        <div className="flex items-center justify-between mb-4 md:mb-6">
-          <p className="font-sans text-body-sm text-text-muted m-0">{visible.length} sản phẩm</p>
+        {/* Toolbar: count + clear (desktop) on the left; sort + filter button (phone) on the right. */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 md:mb-6">
+          <div className="flex items-center gap-4">
+            <p className="font-sans text-body-sm text-text-muted m-0">{visible.length} sản phẩm</p>
+            {count > 0 && (
+              <Button
+                onClick={clear}
+                className="hidden md:inline-flex items-center gap-1 font-sans text-body-sm text-primary hover:underline"
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 16 }}>close</span>
+                Xóa lọc ({count})
+              </Button>
+            )}
+          </div>
 
-          <Button
-            onClick={shop.openDrawer}
-            className="md:hidden inline-flex items-center gap-2 rounded-full border border-neutral-border px-4 py-2 font-sans font-bold text-label tracking-badge text-text-primary"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>tune</span>
-            Bộ lọc{count > 0 && ` (${count})`}
-          </Button>
-
-          {count > 0 && (
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-2 font-sans text-body-sm text-text-muted">
+              <span className="hidden md:inline">Sắp xếp</span>
+              <select
+                value={shop.sort}
+                onChange={(event) => shop.setSort(event.target.value as ShopSort)}
+                aria-label="Sắp xếp sản phẩm"
+                className="rounded-full border border-neutral-border bg-neutral-surface px-3 py-2 font-sans text-body-sm font-bold text-text-primary outline-none hover:border-primary"
+              >
+                {SORT_OPTIONS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+              </select>
+            </label>
             <Button
-              onClick={clear}
-              className="hidden md:inline-flex items-center gap-1 font-sans text-body-sm text-primary hover:underline"
+              onClick={shop.openDrawer}
+              className="md:hidden inline-flex items-center gap-2 rounded-full border border-neutral-border px-4 py-2 font-sans font-bold text-label tracking-badge text-text-primary"
             >
-              <span className="material-symbols-outlined" style={{ fontSize: 16 }}>close</span>
-              Xóa lọc ({count})
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>tune</span>
+              Bộ lọc{count > 0 && ` (${count})`}
             </Button>
-          )}
+          </div>
         </div>
 
         {/* Empty-result message, or the product-card grid. */}

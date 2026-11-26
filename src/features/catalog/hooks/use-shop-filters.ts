@@ -9,7 +9,9 @@ import {
   filterProducts,
   filtersToQuery,
   searchProducts,
+  sortProducts,
   type FilterKey,
+  type ShopSort,
   type Filters,
 } from "@/features/catalog/filters";
 
@@ -18,22 +20,29 @@ import {
  * pre-filtered) and every change is written back with router.replace, so any filtered view is
  * shareable. The search term `query` is kept alongside the filters.
  */
-export function useShopFilters(products: PublicProductSummary[], initial: Filters, query: string) {
+export function useShopFilters(
+  products: PublicProductSummary[],
+  initial: Filters,
+  query: string,
+  initialSort: ShopSort = "newest",
+) {
   const router = useRouter();
   const [filters, setFilters] = useState<Filters>(initial);
+  const [sort, setSortState] = useState<ShopSort>(initialSort);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const visible = useMemo(
-    () => filterProducts(searchProducts(products, query), filters),
-    [products, filters, query],
+    () => sortProducts(filterProducts(searchProducts(products, query), filters), sort),
+    [products, filters, query, sort],
   );
   const categories = useMemo(() => categoryOptions(products), [products]);
   const arrangements = useMemo(() => arrangementOptions(products), [products]);
 
   /** Build /shop?… preserving the current search term alongside the filters. */
-  const urlFor = (next: Filters) => {
+  const urlFor = (next: Filters, nextSort: ShopSort = sort) => {
     const params = new URLSearchParams(filtersToQuery(next));
     if (query) params.set("q", query);
+    if (nextSort !== "newest") params.set("sort", nextSort);
     const qs = params.toString();
     return qs ? `/shop?${qs}` : "/shop";
   };
@@ -49,6 +58,11 @@ export function useShopFilters(products: PublicProductSummary[], initial: Filter
     apply({ ...filters, [group]: nextGroup });
   };
 
+  const setSort = (next: ShopSort) => {
+    setSortState(next);
+    router.replace(urlFor(filters, next), { scroll: false });
+  };
+
   /** Drop the search term but keep the active filters. */
   const clearQuery = () => {
     const qs = filtersToQuery(filters);
@@ -57,6 +71,8 @@ export function useShopFilters(products: PublicProductSummary[], initial: Filter
 
   return {
     filters,
+    sort,
+    setSort,
     categories,
     arrangements,
     visible,

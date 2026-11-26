@@ -1,7 +1,6 @@
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import BottomNav from "@/components/layout/BottomNav";
-import ChatbotFAB from "@/components/layout/ChatbotFAB";
 
 /**
  * Storefront layout — chrome shared by all shopping pages
@@ -26,8 +25,6 @@ export default function StorefrontLayout({
       {children}
       {/* Site footer: brand/address, categories, newsletter signup, copyright bar. */}
       <Footer />
-      {/* Floating chat button in the bottom-right corner. */}
-      <ChatbotFAB />
       {/* Mobile-only fixed bottom tab bar. */}
       <BottomNav active="home" />
     </>

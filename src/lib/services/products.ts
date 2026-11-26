@@ -1,5 +1,6 @@
 import { api, asApiError, path, withQuery, type Page } from "@/lib/api";
 import type { FeaturedItem } from "@/lib/types";
+import { formatShopDateTime, formatVND } from "@/lib/utils";
 
 /**
  * Public Product catalog and active sale prices come from the backend.
@@ -41,10 +42,21 @@ export interface PublicProductSummary {
   orderable: boolean;
 }
 
+/** One recipe line shown as "Thành phần" on the product page (P-REP-03). Never cost or batch data. */
+export interface PublicRecipeLine {
+  materialId: string;
+  name: string;
+  type: "FLOWER" | "DECORATION";
+  unit: "STEM" | "PIECE" | "METRE" | "SHEET";
+  quantity: number;
+}
+
 /** Public-safe detail data returned by GET /api/products/{id}. */
 interface PublicProductDetailResponse extends Omit<PublicProductSummary, "mainImageUrl"> {
   description: string;
   images: PublicProductImage[];
+  /** Absent until the backend sends it; an empty list hides the section. */
+  recipe?: PublicRecipeLine[];
 }
 
 /** Whether the customer can buy now, and how to say so. Checkout rechecks the whole Cart anyway. */
@@ -58,11 +70,6 @@ export interface ProductDetail extends PublicProductDetailResponse {
   /** Sorted by display order. */
   images: PublicProductImage[];
   availability: ProductAvailability;
-}
-
-export interface CategoryShowcase {
-  category: PublicProductCategory;
-  products: PublicProductSummary[];
 }
 
 /** Active products, optionally only the first `limit`. */
@@ -86,28 +93,20 @@ export async function getProduct(id: string): Promise<ProductDetail | undefined>
   }
 }
 
-/** Up to three other products sharing a category with `product`. */
+/**
+ * Up to five other products for "Có thể bạn cũng thích": those sharing an occasion first, then those
+ * with the same arrangement style, then the newest, so a small catalog still fills the row.
+ */
 export async function getRelatedProducts(product: ProductDetail): Promise<PublicProductSummary[]> {
   const categoryIds = new Set(product.categories.map((category) => category.id));
-  return (await getProducts())
-    .filter((candidate) => candidate.id !== product.id
-      && candidate.categories.some((category) => categoryIds.has(category.id)))
-    .slice(0, 3);
+  const others = (await getProducts()).filter((candidate) => candidate.id !== product.id);
+  const score = (candidate: PublicProductSummary) =>
+    (candidate.categories.some((category) => categoryIds.has(category.id)) ? 2 : 0)
+    + (product.arrangementType && candidate.arrangementType?.id === product.arrangementType.id ? 1 : 0);
+  // Array.prototype.sort is stable, so equal scores keep the backend's newest-first order.
+  return [...others].sort((left, right) => score(right) - score(left)).slice(0, 5);
 }
 
-/** The home page's "shop by category" rows: the first three categories, four products each. */
-export async function getCategoryShowcases(): Promise<CategoryShowcase[]> {
-  const products = await getProducts();
-  const categories = new Map<string, PublicProductCategory>();
-  products.forEach((product) => product.categories.forEach((category) => categories.set(category.id, category)));
-
-  return [...categories.values()].slice(0, 3).map((category) => ({
-    category,
-    products: products
-      .filter((product) => product.categories.some((candidate) => candidate.id === category.id))
-      .slice(0, 4),
-  }));
-}
 
 /**
  * The discount as a whole percent, rounded down so a badge never claims more than the real saving
@@ -121,20 +120,22 @@ export function discountPercentOf(product: Pick<PublicProductSummary, "basePrice
 
 export async function getSaleItems(): Promise<FeaturedItem[]> {
   const products = await getProducts();
-  return products.filter((product) => product.sale !== null).map((product) => ({
-    id: product.id,
-    name: product.name,
-    materials: product.sale!.discountType === "PERCENTAGE"
-      ? `Giảm ${product.sale!.discountValue}% đến ${new Date(product.sale!.endsAt).toLocaleDateString("vi-VN")}`
-      : `Giảm ${new Intl.NumberFormat("vi-VN").format(product.sale!.discountValue)}₫ đến ${new Date(product.sale!.endsAt).toLocaleDateString("vi-VN")}`,
-    price: product.effectivePrice,
-    originalPrice: product.basePrice,
-    discountPercent: discountPercentOf(product) ?? 0,
-    discountLabel: product.sale!.discountType === "PERCENTAGE"
-      ? `-${product.sale!.discountValue}%`
-      : `-${new Intl.NumberFormat("vi-VN").format(product.sale!.discountValue)}₫`,
-    imageUrl: product.mainImageUrl ?? "",
-  }));
+  return products.filter((product) => product.sale !== null).map((product) => {
+    const sale = product.sale!;
+    // formatVND and shop time, like every other price and date on the storefront.
+    const amount = sale.discountType === "PERCENTAGE" ? `${sale.discountValue}%` : formatVND(sale.discountValue);
+    return {
+      id: product.id,
+      name: product.name,
+      // Date only (shop time): the time makes the line wrap in the narrow sale cards.
+      materials: `Giảm ${amount} đến ${formatShopDateTime(sale.endsAt).slice(0, 10)}`,
+      price: product.effectivePrice,
+      originalPrice: product.basePrice,
+      discountPercent: discountPercentOf(product) ?? 0,
+      discountLabel: `-${amount}`,
+      imageUrl: product.mainImageUrl ?? "",
+    };
+  });
 }
 
 /**

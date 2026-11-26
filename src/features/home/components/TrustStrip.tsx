@@ -1,55 +1,32 @@
 import Container from "@/components/ui/Container";
 
+/** Only promises the system actually keeps (decision record 2026-11-21): see the order and delivery policies. */
 const TRUST_ITEMS = [
-  {
-    icon: "eco",
-    title: "NGUYÊN LIỆU TƯƠI MỖI NGÀY",
-    body: "Tuyển chọn từ các nông trại địa phương bền vững.",
-  },
-  {
-    icon: "lock",
-    title: "THANH TOÁN AN TOÀN",
-    body: "Giao dịch được mã hóa, an tâm tuyệt đối.",
-  },
-  {
-    icon: "local_shipping",
-    title: "THEO DÕI ĐƠN HÀNG",
-    body: "Theo dõi đơn hoa từ cửa hàng đến tận tay bạn.",
-  },
+  { icon: "schedule", title: "Làm theo đơn", body: "Hoa được làm sau khi cửa hàng xác nhận" },
+  { icon: "local_shipping", title: "Giao qua GHN", body: "Theo dõi đơn đến tận tay người nhận" },
+  { icon: "payments", title: "Thanh toán khi nhận", body: "Phí giao hiện trước khi bạn đặt" },
+  { icon: "palette", title: "Tự thiết kế", body: "Chọn hoa, màu và số lượng theo ý bạn" },
 ] as const;
 
 /**
- * TrustStrip — brand trust signals.
- * Mobile: the three items stack vertically.
- * Desktop: they sit in a 3-column grid (md:grid-cols-3). Same markup, reflowed.
+ * TrustStrip — a thin row of service promises right under the banners, as marketplaces show them
+ * near the top. Phones: 2×2. Wide screens: one row of four.
  */
 export default function TrustStrip() {
   return (
-    <section className="py-9 md:py-16 bg-neutral-canvas" aria-label="Vì sao chọn FlowerPlus">
+    <section aria-label="Vì sao chọn FlowerPlus" className="pt-3 md:pt-4">
       <Container>
-        {/* Trust items: icon, title, and short description. */}
-        <div className="flex flex-col gap-[22px] md:grid md:grid-cols-3 md:gap-8">
+        <ul className="m-0 grid list-none grid-cols-2 gap-2 rounded-2xl border border-neutral-border bg-neutral-surface p-3 md:grid-cols-4 md:gap-4 md:px-6 md:py-4">
           {TRUST_ITEMS.map(({ icon, title, body }) => (
-            <div key={title} className="flex gap-[15px] items-start">
-              <span className="material-symbols-outlined text-primary flex-shrink-0 mt-[1px]" aria-hidden="true">
-                {icon}
+            <li key={title} className="flex items-center gap-2.5">
+              <span className="material-symbols-outlined flex-none text-primary" aria-hidden="true">{icon}</span>
+              <span className="min-w-0">
+                <span className="block font-sans text-body-sm font-bold leading-tight text-text-primary">{title}</span>
+                <span className="hidden font-sans text-[12px] leading-snug text-text-muted md:block">{body}</span>
               </span>
-              <div>
-                <h4 className="font-sans font-bold text-[12px] md:text-[13px] tracking-[0.1em] text-text-primary mb-[5px] md:mb-[6px] m-0">
-                  {title}
-                </h4>
-                <p className="font-sans text-body md:text-[14px] leading-[1.5] text-text-secondary m-0">
-                  {body}
-                </p>
-              </div>
-            </div>
+            </li>
           ))}
-        </div>
-
-        {/* COD note — mobile only (the desktop mockup omits it here) */}
-        <p className="md:hidden font-sans text-body-sm text-text-muted text-center leading-[1.5] mt-8 m-0">
-          Hỗ trợ thanh toán khi nhận hàng tại một số khu vực nội thành.
-        </p>
+        </ul>
       </Container>
     </section>
   );

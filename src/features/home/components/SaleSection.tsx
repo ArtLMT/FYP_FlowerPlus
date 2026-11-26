@@ -8,7 +8,7 @@ import Container from "@/components/ui/Container";
  * SaleSection — responsive.
  *
  * Mobile: full-width banner, then a horizontal scroll strip of vertical cards.
- * Desktop: 2-column split — banner (1.15fr) beside a 2×2 grid of horizontal
+ * Desktop: 2-column split — banner (1.15fr) beside a grid of horizontal
  *          cards (image left, info right). The mobile strip and the desktop
  *          grid use different card markup, so they're toggled, not reflowed.
  */
@@ -33,9 +33,11 @@ export default async function SaleSection() {
         </div>
 
         {/* Banner + desktop product grid */}
-        <div className="md:grid md:grid-cols-[1.15fr_2fr] md:gap-6">
+        {/* Tablet: banner above the cards. Wide screens: side by side, and the banner stretches to the
+            card grid's height so no empty band sits under it. */}
+        <div className="xl:grid xl:grid-cols-[1.15fr_2fr] xl:items-stretch xl:gap-6">
           {/* Sale banner */}
-          <div className="relative overflow-hidden bg-primary rounded-2xl md:rounded-[20px] mb-[18px] md:mb-0 px-[22px] pt-[22px] pb-[24px] md:px-9 md:py-10 md:flex md:flex-col md:justify-center">
+          <div className="relative overflow-hidden bg-primary rounded-2xl md:rounded-[20px] mb-[18px] md:mb-6 xl:mb-0 px-[22px] pt-[22px] pb-[24px] md:px-9 md:py-10 md:flex md:flex-col md:justify-center">
             <p className="font-sans font-bold text-[11px] md:text-[12px] tracking-[0.16em] text-[#ffe1da] mb-2 md:mb-3 m-0">
               ƯU ĐÃI ĐANG DIỄN RA
             </p>
@@ -50,13 +52,14 @@ export default async function SaleSection() {
             </Link>
           </div>
 
-          {/* Desktop: 2×2 horizontal cards */}
-          <div className="hidden md:grid grid-cols-2 gap-5">
+          {/* A short sale list stays in compact rows instead of stretching to the banner height. */}
+          <div className="hidden content-start gap-5 md:grid md:grid-cols-2">
             {items.map((item) => (
               <Link
                 href={`/product/${item.id}`}
                 key={item.id}
-                className="flex gap-4 rounded-2xl border border-neutral-border bg-neutral-surface p-[14px] text-inherit no-underline transition-colors hover:border-primary"
+                // In two columns, an odd last card spans the row instead of leaving an empty cell.
+                className="md:last:odd:col-span-2 flex min-w-0 items-center gap-4 rounded-2xl border border-neutral-border bg-neutral-surface p-[14px] text-inherit no-underline transition-colors hover:border-primary"
               >
                 {/* Card image with discount badge. */}
                 <div className="relative flex-none w-[108px] h-[108px] rounded-xl overflow-hidden bg-neutral-raised">
@@ -66,14 +69,14 @@ export default async function SaleSection() {
                   </span>
                 </div>
                 {/* Card name, materials, sale price, and original price. */}
-                <div className="flex flex-col justify-center">
+                <div className="flex min-w-0 flex-1 flex-col justify-center">
                   <h3 className="font-serif font-medium text-[19px] leading-[1.15] mb-1 m-0">
                     {item.name}
                   </h3>
                   <p className="font-sans text-[12px] text-text-muted mb-[10px] m-0">
                     {item.materials}
                   </p>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-sans font-bold text-[16px] text-primary">
                       {formatVND(item.price)}
                     </span>

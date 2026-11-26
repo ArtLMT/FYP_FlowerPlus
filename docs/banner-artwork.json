@@ -1,0 +1,13 @@
+{
+  "tool": "Built-in image_gen",
+  "date": "2026-11-25",
+  "directory": "public/images/banners",
+  "sharedPrompt": "Use case: ads-marketing. Asset: photographic background for FlowerPlus Vietnamese florist homepage banner. [scene] Photorealistic premium editorial flower photography, natural soft window light, realistic botanical detail, restrained warm blush and terracotta palette, sophisticated neighborhood florist, no lettering, no text, no logos, no watermarks, no borders. Generate one image.",
+  "scenes": {
+    "brand": "A lush hand-tied bouquet of blush pink roses, white lisianthus, tiny white baby's breath and eucalyptus in ivory wrapping on the RIGHT half of a warm dusty rose studio background. Left half calm empty warm terracotta backdrop for live white text. Wide landscape 3:2.",
+    "occasion": "An elegant gift arrangement of ivory roses, peach carnations, small golden flowers and eucalyptus on the RIGHT half of a warm blush tabletop. Subtle unmarked folded greeting card beside it. Left half empty muted dusty rose background for live white text. Timeless celebration, no seasonal holiday decorations. Wide landscape 3:2.",
+    "voucher": "A small beautiful bouquet of peach roses and cream carnations wrapped in blush paper with an unmarked ivory gift envelope and silk ribbon on the RIGHT half of the scene. Left half quiet terracotta background for live white text. Wide landscape 3:2.",
+    "custom": "Close-up editorial photograph of a florist's hands arranging pink tulips and cream roses with eucalyptus on a wooden workbench, scissors and loose silk ribbon. Flowers and hands in upper right, darker uncluttered bottom left for live white text. Wide landscape 3:2.",
+    "collection": "Several different coordinated small floral arrangements, pink tulips in glass vase, cream roses in paper wrap and peach carnations in basket, on a warm rose toned florist display shelf. Floral subjects top right; darker uncluttered bottom left for live white text. Wide landscape 3:2."
+  }
+}

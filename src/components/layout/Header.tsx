@@ -15,16 +15,13 @@ import HeaderIcons from "@/components/layout/HeaderIcons";
  *
  * Client Component: the nav active-state comes from usePathname (no hardcoded
  * flag to drift), and the search field routes to /shop?q=… on submit.
- *
- * NOTE: the QuickActions "sub navigation" row is NOT part of the header — it is
- * home-page content (rendered by app/(storefront)/page.tsx), so it appears on
- * the home page only and never follows the header onto other pages.
  */
 
 // Only routes that actually exist. /deals is intentionally absent until it is
 // built — a dead 404 in the primary nav is worse than a missing entry.
+// "Trang chủ" is hidden below lg to leave room for the search field; the wordmark also links home.
 const DESKTOP_NAV = [
-  { label: "Trang chủ", href: "/" },
+  { label: "Trang chủ", href: "/", wideOnly: true },
   { label: "Bộ sưu tập", href: "/shop" },
   { label: "Thiết kế bó hoa", href: "/custom" },
 ];
@@ -77,9 +74,9 @@ export default function Header() {
       <div className="md:hidden px-margin-mobile pt-4 pb-3">
         <div className="flex items-center justify-between mb-[14px]">
           {/* Wordmark and cart/account icons. */}
-          <span className="font-serif text-[24px] italic text-primary leading-none tracking-heading">
+          <Link href="/" aria-label="FlowerPlus, về trang chủ" className="font-serif text-[24px] italic text-primary leading-none tracking-heading">
             FlowerPlus
-          </span>
+          </Link>
           <HeaderIcons />
         </div>
         {/* Full-width search field under the wordmark. */}
@@ -88,21 +85,22 @@ export default function Header() {
 
       {/* ── Desktop ── */}
       <div className="hidden md:block">
-        <Container className="h-[74px] flex items-center gap-9">
+        {/* Narrower gaps below lg, so the links stay on one line at tablet widths. */}
+        <Container className="h-[74px] flex items-center gap-5 lg:gap-9">
           {/* Wordmark. */}
-          <span className="font-serif text-[28px] italic text-primary leading-none tracking-heading">
+          <Link href="/" aria-label="FlowerPlus, về trang chủ" className="font-serif text-[28px] italic text-primary leading-none tracking-heading">
             FlowerPlus
-          </span>
+          </Link>
           {/* Primary nav links; the active one is highlighted. */}
-          <nav className="flex gap-7 items-center">
-            {DESKTOP_NAV.map(({ label, href }) => {
+          <nav className="flex gap-5 lg:gap-7 items-center">
+            {DESKTOP_NAV.map(({ label, href, wideOnly }) => {
               const active = isActivePath(pathname, href);
               return (
                 <Link
                   key={label}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`font-sans font-bold text-[14px] transition-colors ${
+                  className={`${wideOnly ? "hidden lg:inline" : ""} whitespace-nowrap font-sans font-bold text-[14px] transition-colors ${
                     active ? "text-primary" : "text-text-secondary hover:text-primary"
                   }`}
                 >
@@ -111,9 +109,8 @@ export default function Header() {
               );
             })}
           </nav>
-          <div className="flex-1" />
-          {/* Right side: search field, then cart/account icons. */}
-          <SearchBar className="px-4 py-[7px] w-60" />
+          {/* Right side: search field, then cart/account icons. The field shrinks first when space runs out. */}
+          <SearchBar className="ml-auto min-w-[140px] w-60 px-4 py-[7px]" />
           <HeaderIcons />
         </Container>
       </div>

@@ -1,22 +1,28 @@
 import Link from "next/link";
-import Button from "@/components/ui/Button";
 import Container from "@/components/ui/Container";
 import { POLICIES, POLICY_ORDER } from "@/features/policy/policies";
 import { DELIVERY_HOURS, SHOP_EMAIL } from "@/lib/shop";
 
-const CATEGORIES = ["Trang chủ", "Bộ sưu tập", "Đặt riêng", "Ưu đãi"];
+/** Every link goes to a page that exists (decision record 2026-11-21 removed the dead ones). */
+const SHOP_LINKS = [
+  { label: "Trang chủ", href: "/" },
+  { label: "Bộ sưu tập", href: "/shop" },
+  { label: "Thiết kế bó hoa", href: "/custom" },
+  { label: "Mã ưu đãi của tôi", href: "/account/vouchers" },
+  { label: "Đơn hàng của tôi", href: "/account/orders" },
+];
 
 /**
  * Footer.
  * Mobile: everything stacks in one column.
- * Desktop: a 3-column grid (brand/address · categories · newsletter) plus a
- *          full-width bottom bar for the copyright line.
+ * Desktop: brand/address beside the shop links, plus a full-width bottom bar for the copyright
+ *          line and the policy pages. The newsletter box was removed: nothing sent its emails.
  */
 export default function Footer() {
   return (
     <footer className="bg-neutral-raised mt-8 md:mt-16">
       <Container className="pt-[34px] md:pt-14 pb-[30px] md:pb-10">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.4fr_1fr_1.3fr] md:gap-12">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.4fr_1fr] md:gap-12">
           {/* Brand + address */}
           <div>
             <p className="font-serif text-[28px] md:text-[30px] italic text-primary tracking-heading mb-4 m-0">
@@ -30,42 +36,19 @@ export default function Footer() {
             </address>
           </div>
 
-          {/* Categories — desktop only (mobile keeps the footer compact) */}
-          <div className="hidden md:block">
+          {/* Shop links — desktop only (mobile has the tab bar). */}
+          <nav aria-label="Liên kết cửa hàng" className="hidden md:block">
             <p className="font-sans font-bold text-label tracking-[0.14em] text-text-muted mb-4 m-0">
-              DANH MỤC
+              CỬA HÀNG
             </p>
             <div className="flex flex-col gap-[10px]">
-              {CATEGORIES.map((c) => (
-                <a key={c} href="#" className="font-sans text-[14px] text-text-secondary no-underline hover:text-primary transition-colors">
-                  {c}
-                </a>
+              {SHOP_LINKS.map(({ label, href }) => (
+                <Link key={href} href={href} className="font-sans text-[14px] text-text-secondary no-underline hover:text-primary transition-colors">
+                  {label}
+                </Link>
               ))}
             </div>
-          </div>
-
-          {/* Newsletter */}
-          <div>
-            <p className="font-sans font-bold text-label tracking-badge text-text-muted mb-3 md:mb-4 m-0">
-              ĐĂNG KÝ NHẬN TIN
-            </p>
-            <div className="flex items-center gap-[10px] bg-neutral-canvas border border-neutral-border rounded-full pl-[18px] pr-[6px] py-[6px]">
-              <input
-                type="email"
-                placeholder="email@address.com"
-                aria-label="Địa chỉ email đăng ký nhận tin"
-                className="flex-1 bg-transparent font-sans text-[14px] text-text-primary placeholder:text-text-muted outline-none min-w-0"
-              />
-              <Button
-                className="w-10 h-10 rounded-full bg-primary flex-shrink-0 flex items-center justify-center text-white hover:bg-primary-hover transition-colors"
-                aria-label="Đăng ký"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
-                  arrow_forward
-                </span>
-              </Button>
-            </div>
-          </div>
+          </nav>
         </div>
       </Container>
 

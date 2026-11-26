@@ -3,6 +3,11 @@ import { api, groupFieldErrors, path, type ErrorMessages, type ValidationFieldEr
 export interface Category {
   id: string;
   name: string;
+  /**
+   * The occasion's next date (YYYY-MM-DD, shop time), set by staff for the home page countdown
+   * (decision record 2026-11-21). Absent or null for categories that are not dated occasions.
+   */
+  occasionDate?: string | null;
 }
 
 export const getCategories = (errors?: ErrorMessages) => api<Category[]>("/api/categories", { errors });

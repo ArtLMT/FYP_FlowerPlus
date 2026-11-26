@@ -20,9 +20,9 @@ export default function ProductCard({ product }: ProductCardProps) {
     <Link
       href={`/product/${product.id}`}
       aria-label={product.name}
-      className="group flex h-full flex-col rounded-[4px] border border-neutral-border bg-neutral-surface p-[14px] transition-colors hover:border-secondary">
-      {/* Image */}
-      <div className="relative aspect-square overflow-hidden rounded-[4px] bg-neutral-raised mb-4">
+      className="group flex h-full flex-col overflow-hidden rounded-xl border border-neutral-border bg-neutral-surface transition-colors hover:border-secondary">
+      {/* Image, edge to edge like marketplace cards. */}
+      <div className="relative aspect-square overflow-hidden bg-neutral-raised">
         <ProductImage
           src={product.mainImageUrl}
           alt={product.name}
@@ -32,18 +32,18 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       {/* Info */}
-      <div className="flex flex-1 flex-col text-left">
-        {/* Product name, then its arrangement style and categories. */}
+      <div className="flex flex-1 flex-col p-3 text-left md:p-4">
+        {/* Arrangement style only; occasions are on the product page (decision record 2026-11-21). */}
+        {product.arrangementType && (
+          <p className="m-0 mb-0.5 line-clamp-1 font-sans text-label font-bold uppercase tracking-badge text-primary-deep">
+            {product.arrangementType.name}
+          </p>
+        )}
         {/* No reserved heights here, so the price follows the name closely (decision 2026-11-13).
             The price block still sits at the card's bottom, so prices line up across a row. */}
-        <h3 className="line-clamp-2 font-serif text-heading-md font-medium leading-[1.3] tracking-heading text-text-primary">
+        <h3 className="m-0 line-clamp-2 font-serif text-heading-sm font-medium leading-[1.25] tracking-heading text-text-primary md:text-[20px]">
           {product.name}
         </h3>
-        {(product.arrangementType || product.categories.length > 0) && <p className="mt-0.5 line-clamp-1 font-sans text-body-sm leading-[1.4] text-text-secondary">
-          {product.arrangementType && <span className="font-bold text-primary-deep">{product.arrangementType.name}</span>}
-          {product.arrangementType && product.categories.length > 0 && " · "}
-          {product.categories.map((category) => category.name).join(" · ")}
-        </p>}
 
         {/* Price block */}
         <div className="mt-auto w-full pt-2">

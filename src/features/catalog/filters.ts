@@ -84,6 +84,27 @@ export function filterProducts(products: PublicProductSummary[], f: Filters): Pu
   });
 }
 
+/** Shop sort order; "newest" keeps the backend's order (newest first). */
+export type ShopSort = "newest" | "price-asc" | "price-desc";
+
+export const SORT_OPTIONS: { key: ShopSort; label: string }[] = [
+  { key: "newest", label: "Mới nhất" },
+  { key: "price-asc", label: "Giá thấp đến cao" },
+  { key: "price-desc", label: "Giá cao đến thấp" },
+];
+
+/** Sorted by the price the customer pays (the sale price while a sale runs). */
+export function sortProducts(products: PublicProductSummary[], sort: ShopSort): PublicProductSummary[] {
+  if (sort === "newest") return products;
+  const direction = sort === "price-asc" ? 1 : -1;
+  return [...products].sort((left, right) => direction * (left.effectivePrice - right.effectivePrice));
+}
+
+export function sortFromParams(sp: Record<string, string | string[] | undefined>): ShopSort {
+  const value = sp.sort;
+  return SORT_OPTIONS.some((option) => option.key === value) ? (value as ShopSort) : "newest";
+}
+
 export function activeCount(f: Filters): number {
   return f.arrangement.length + f.category.length + f.price.length;
 }

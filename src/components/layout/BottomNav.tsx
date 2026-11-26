@@ -21,7 +21,7 @@ const NAV_ITEMS: { key: NavKey; label: string; icon: string; href: string }[] = 
  * usePathname (so it can't drift); the `active` prop is only a fallback for
  * routes that aren't one of the tabs. This is why it's ONE component, not four
  * copies. Detail screens (notifications, account info, vouchers) simply don't
- * render it.
+ * render it, and product pages hide it for their buy bar.
  */
 export default function BottomNav({ active = "home" }: { active?: NavKey }) {
   const { count } = useCart();
@@ -32,6 +32,9 @@ export default function BottomNav({ active = "home" }: { active?: NavKey }) {
     NAV_ITEMS.find(({ href }) =>
       href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/")
     )?.key ?? active;
+  // A product page has its own fixed buy bar in this place (decision record 2026-11-21).
+  // Only the spacer stays, so the footer is not hidden behind that bar.
+  if (pathname.startsWith("/product/")) return <div className="h-24 md:hidden" aria-hidden="true" />;
   return (
     <>
       {/* Five shortcut links: Home, Browse, Custom builder, Cart and Account. */}
