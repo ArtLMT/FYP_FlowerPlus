@@ -163,6 +163,8 @@ export default function CustomBuilder() {
       address={`${b.address.receiverName} · ${b.address.address}`}
       date={b.date}
       slot={b.slot}
+      paymentMethod={b.paymentMethod}
+      onPaymentMethodChange={b.setPaymentMethod}
       submitting={b.submitting}
       onClose={b.closeConfirm}
       onSend={() => void b.send()}

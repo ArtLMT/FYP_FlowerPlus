@@ -1,6 +1,6 @@
 import { api, groupFieldErrors, path, withQuery, type ErrorMessages, type Page, type ValidationFieldError } from "@/lib/api";
 import type { MaterialType, MaterialUnit } from "@/lib/services/materials";
-import type { CustomerOrder, CustomerOrderStatus, DeliveryTimeSlot, ManagementOrder, OrderStatus } from "@/lib/services/orders";
+import type { CustomerOrder, CustomerOrderStatus, DeliveryTimeSlot, ManagementOrder, OrderStatus, PaymentMethod } from "@/lib/services/orders";
 
 /** A custom order: the customer designs it, staff may propose changes, and approval confirms it (COD). */
 
@@ -46,6 +46,8 @@ export interface CustomOrderInput {
   deliveryDate?: string;
   deliveryTimeSlot?: DeliveryTimeSlot;
   customerNote?: string;
+  /** Left out means COD. Online is paid after the shop approves (simulated gateway). */
+  paymentMethod?: PaymentMethod;
 }
 
 export interface ProposalInput {

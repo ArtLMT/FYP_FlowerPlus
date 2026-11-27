@@ -4,14 +4,14 @@ import { asApiError } from "@/lib/api";
 import { useResource } from "@/lib/hooks/use-resource";
 import { getAddresses, hasDeliveryArea } from "@/lib/services/addresses";
 import { quoteShippingFee } from "@/lib/services/shipping";
-import { placeOrder } from "@/lib/services/orders";
+import { placeOrder, type PaymentMethod } from "@/lib/services/orders";
 import { useCart } from "@/features/cart/cart-provider";
 import { isWishOpen, readSelection, readVoucherCode, savePlacedOrder, saveVoucherCode } from "@/features/checkout/checkout-session";
 import { previewVoucher, type VoucherPreview } from "@/lib/services/vouchers";
 
 /**
  * Checkout step 2: review the current Cart with the chosen address, date, slot and note, then place
- * a COD order. Only those and the Cart version shown are sent; the server prices the Order itself.
+ * a COD or simulated online order. Only those and the Cart version shown are sent; the server prices the Order itself.
  * A failure keeps every Cart line and re-reads the Cart so its flags are current.
  */
 export function usePlaceOrder() {
@@ -19,6 +19,7 @@ export function usePlaceOrder() {
   const { cart, refresh } = useCart();
   const [selection] = useState(readSelection);
   const addresses = useResource(getAddresses, selection ? "addresses" : null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [priceChanged, setPriceChanged] = useState<{ currentSubtotal: number; voucherDiscount: number; shippingFee: number; payableTotal: number } | null>(null);
@@ -84,9 +85,11 @@ export function usePlaceOrder() {
         cartVersion: cart.version,
         expectedTotal: (quote?.payableTotal ?? cart.subtotal) + shippingFeeFor(shippingEstimate),
         voucherCode: voucherCode ?? undefined,
+        paymentMethod,
       });
       savePlacedOrder(order);
-      router.push("/checkout/done");
+      // A zero payable total comes back as Awaiting Confirmation: no payment step, like COD.
+      router.push(order.status === "AWAITING_PAYMENT" ? `/payment/${order.id}` : "/checkout/done");
       void refresh();
     } catch (cause) {
       const error = asApiError(cause);
@@ -114,6 +117,8 @@ export function usePlaceOrder() {
     address,
     /** The saved choice is gone, expired or points at a deleted address: pick again. */
     needsNewSelection: !selectionValid || addressMissing,
+    paymentMethod,
+    setPaymentMethod,
     placing,
     error: placeError ?? addresses.error?.message ?? null,
     priceChanged,

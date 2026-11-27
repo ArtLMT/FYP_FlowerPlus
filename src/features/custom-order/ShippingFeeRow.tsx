@@ -20,7 +20,7 @@ export default function ShippingFeeRow({ estimate }: { estimate: ShippingEstimat
     : estimate.state === "loading" ? "Đang tính…"
       : "—";
   const note = estimate.state === "no-area"
-    ? <>Địa chỉ chưa có phường/xã. <Link href="/account/info" className="text-primary underline">Sửa địa chỉ</Link> để xem phí.</>
+    ? <>Địa chỉ chưa có phường/xã. <Link href="/account/info" className="text-primary underline">Sửa địa chỉ</Link> để xem phí và đặt hàng.</>
     : estimate.state === "error" ? estimate.message
       : estimate.state === "ready" ? "Theo Giao Hàng Nhanh (GHN), đã cộng vào tạm tính."
         : null;

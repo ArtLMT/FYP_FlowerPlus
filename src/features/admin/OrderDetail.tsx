@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import ModalDialog from "@/components/ui/ModalDialog";
-import { PAYMENT_STATUS_LABELS } from "@/features/account/order-status";
+import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from "@/features/account/order-status";
 import CustomOrderPanel from "@/features/admin/CustomOrderPanel";
 import FeedbackToast from "@/features/admin/FeedbackToast";
 import OrderStatusBadge from "@/features/admin/OrderStatusBadge";
@@ -47,8 +47,10 @@ export default function OrderDetail({
   onAdvance,
   onCancel,
   onFailDelivery,
+  onRefund,
   onPropose,
   onApprove,
+  isAdmin = false,
 }: {
   /** Undefined until this Order has loaded; a reload keeps the previous copy on screen. */
   order: ManagementOrder | undefined;
@@ -65,12 +67,16 @@ export default function OrderDetail({
   onAdvance: (courier?: CourierInput) => Promise<boolean>;
   onCancel: (note: string, requestedByCustomer: boolean) => Promise<boolean>;
   onFailDelivery: (reason: FailedDeliveryReason, note: string) => Promise<boolean>;
+  onRefund: (note: string) => Promise<boolean>;
+  /** Only an Admin records refunds (Finance H10); the server refuses Staff as well. */
+  isAdmin?: boolean;
   onPropose: (basedOnTermsNo: number, input: ProposalInput) => Promise<boolean>;
   onApprove: (termsNo: number) => Promise<boolean>;
 }) {
   const [cancelling, setCancelling] = useState(false);
   const [askingCourier, setAskingCourier] = useState(false);
   const [failing, setFailing] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const nameOf = useStaffNames(order?.history.map((entry) => entry.changedBy) ?? []);
   // The buyer, to confirm with: the recipient of a gift should not be the one called.
@@ -97,6 +103,9 @@ export default function OrderDetail({
   // The prompt closes by itself once the Order can no longer be cancelled (changed meanwhile).
   const showCancelDialog = cancelling && order.canCancel;
   const showFailDialog = failing && order.canFailDelivery;
+  const refundDue = order.online?.refundDue === true;
+  // Closes by itself once the refund is recorded (the order no longer owes it).
+  const showRefundDialog = refunding && isAdmin && refundDue;
   const failure = order.status === "FAILED_DELIVERY"
     ? order.history.findLast((entry) => entry.newStatus === "FAILED_DELIVERY")
     : undefined;
@@ -195,10 +204,17 @@ export default function OrderDetail({
 
         <Card title="Thanh toán">
           <dl className="space-y-3">
-            <Field label="Phương thức">{order.paymentMethod}</Field>
+            <Field label="Phương thức">{PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}</Field>
             <Field label="Trạng thái">{PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}{order.paidAt && <span className="text-text-muted"> · {formatShopDateTime(order.paidAt)}</span>}</Field>
+            {order.online?.dueAt && <Field label="Hạn thanh toán">{formatShopDateTime(order.online.dueAt)}</Field>}
             {order.voucherCode && <Field label={`Voucher ${order.voucherCode}`}>−{formatMoney(order.voucherDiscountAmount ?? 0)}</Field>}
           </dl>
+          {refundDue && <div className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="font-semibold">Cần hoàn tiền {formatMoney(order.total)} (mô phỏng)</p>
+            {isAdmin
+              ? <Button type="button" disabled={saving} onClick={() => setRefunding(true)} className="mt-2 min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">Hoàn tiền (mô phỏng)</Button>
+              : <p className="mt-1 text-xs">Chỉ Quản trị viên ghi nhận hoàn tiền.</p>}
+          </div>}
         </Card>
 
 
@@ -209,6 +225,8 @@ export default function OrderDetail({
     {askingCourier && order.needsCourier && <CourierDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setAskingCourier(false)} onSubmit={onAdvance} />}
 
     {showFailDialog && <FailDeliveryDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setFailing(false)} onSubmit={onFailDelivery} />}
+
+    {showRefundDialog && <RefundDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} amount={order.total} onClose={() => setRefunding(false)} onRefund={onRefund} />}
 
     {showCancelDialog &&<CancelOrderDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setCancelling(false)} onCancel={onCancel} />}
   </div>;
@@ -302,6 +320,41 @@ function FailDeliveryDialog({ saving, error, onClose, onSubmit }: {
   </ModalDialog>;
 }
 
+/** Admin records the simulated refund; no money moves. The note is optional. */
+function RefundDialog({ saving, error, amount, onClose, onRefund }: {
+  saving: boolean;
+  error: string;
+  amount: number;
+  onClose: () => void;
+  onRefund: (note: string) => Promise<boolean>;
+}) {
+  const [note, setNote] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (await onRefund(note.trim())) onClose();
+  }
+
+  return <ModalDialog
+    title="Hoàn tiền (mô phỏng)"
+    onClose={() => { if (!saving) onClose(); }}
+    footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <Button type="button" disabled={saving} onClick={onClose} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Quay lại</Button>
+      <Button type="submit" form="refund-order-form" disabled={saving} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang lưu…" : "Xác nhận hoàn tiền"}</Button>
+    </div>}
+  >
+    <form id="refund-order-form" onSubmit={(event) => void submit(event)} className="space-y-3">
+      <p className="text-sm text-text-muted">Ghi nhận hoàn toàn bộ {formatMoney(amount)} cho khách. Đây chỉ là hoàn tiền mô phỏng, không có tiền thật chuyển đi, và không thể ghi nhận lần hai.</p>
+      {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Ghi chú (không bắt buộc)
+        <textarea rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
+      </label>
+    </form>
+  </ModalDialog>;
+}
+
 /** The materials this waiting Order still lacks; the stock alert at the top lists them for every Order. */
 function StockCard({ stock }: { stock: OrderStock }) {
   return <Card title="Nguyên liệu">
@@ -357,7 +410,7 @@ function CancelOrderDialog({ saving, error, onClose, onCancel }: {
           <option value="">Chọn người yêu cầu</option><option value="shop">Cửa hàng</option><option value="customer">Khách hàng</option>
         </select>
       </label>
-      <p className="text-sm text-text-secondary">{initiator === "customer" ? "Tài khoản Khách hàng nhận 1 điểm phạt. Nhân viên và Quản trị viên được miễn." : "Cửa hàng hủy không cộng điểm phạt cho khách."}</p>
+      <p className="text-sm text-text-secondary">{initiator === "customer" ? "Lưu yêu cầu hủy từ khách hàng vào lịch sử. Hủy đơn COD trước khi chuẩn bị không cộng điểm phạt." : "Cửa hàng hủy không cộng điểm phạt cho khách."}</p>
       {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Lý do hủy đơn
         <textarea ref={noteRef} required rows={5} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Nhập lý do hủy đơn…" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />

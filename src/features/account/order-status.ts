@@ -42,6 +42,7 @@ export const CUSTOMER_STATUS_STYLES: Record<CustomerOrderStatus, string> = {
 /** The list's filter tabs; PREPARING also matches orders the shop has marked ready. */
 export const ORDER_FILTERS: { key: CustomerOrderStatus | "ALL"; label: string }[] = [
   { key: "ALL", label: "TẤT CẢ" },
+  { key: "AWAITING_PAYMENT", label: "CHỜ THANH TOÁN" },
   { key: "AWAITING_CONFIRMATION", label: "CHỜ XÁC NHẬN" },
   { key: "REQUESTED", label: "ĐÃ GỬI YÊU CẦU" },
   { key: "CHANGES_PROPOSED", label: "ĐỀ XUẤT THAY ĐỔI" },
@@ -50,6 +51,8 @@ export const ORDER_FILTERS: { key: CustomerOrderStatus | "ALL"; label: string }[
   { key: "DELIVERING", label: "ĐANG GIAO" },
   { key: "COMPLETED", label: "HOÀN TẤT" },
   { key: "CANCELLED", label: "ĐÃ HỦY" },
+  { key: "PENDING_REFUND", label: "CHỜ HOÀN TIỀN" },
+  { key: "REFUNDED", label: "ĐÃ HOÀN TIỀN" },
 ];
 
 /** The COD progress shown on an order's details, in order. */
@@ -68,6 +71,11 @@ export const CUSTOM_TRACK_STEPS: { status: CustomerOrderStatus; label: string }[
   { status: "DELIVERING", label: "Đang giao" },
   { status: "COMPLETED", label: "Hoàn tất" },
 ];
+
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  COD: "Khi nhận hàng (COD)",
+  ONLINE: "Trực tuyến (mô phỏng)",
+};
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   PENDING: "Chưa thanh toán",

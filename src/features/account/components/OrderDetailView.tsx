@@ -13,6 +13,7 @@ import {
   CUSTOMER_STATUS_LABELS,
   CUSTOMER_STATUS_STYLES,
   CUSTOM_TRACK_STEPS,
+  PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   TRACK_STEPS,
   shortOrderId,
@@ -20,8 +21,8 @@ import {
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import { useResource } from "@/lib/hooks/use-resource";
 import { useAccount } from "@/features/account/account-context";
-import { getMyPenalties } from "@/lib/services/penalties";
 import { cancelMyOrder, getMyOrder, getMyTracking, type CustomerOrder, type CustomerOrderStatus } from "@/lib/services/orders";
+import { SHOP_EMAIL } from "@/lib/shop";
 import { formatShopDateTime, formatVND } from "@/lib/utils";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 
@@ -105,6 +106,7 @@ function OrderDetail({
         <CancelOrderDialog
           orderId={order.id}
           expectedStatus={order.status}
+          paid={order.paymentMethod === "ONLINE" && order.paymentStatus === "SUCCESS"}
           onClose={() => setCancelling(false)}
           onCancelled={(next) => {
             setCancelling(false);
@@ -142,6 +144,27 @@ function OrderDetail({
         {/* GHN's own progress, once the parcel is with them. Silent before that. */}
         <DeliveryTracking tracking={tracking.data} />
 
+        {/* Online order waiting for payment: pay on the simulated gateway before the deadline. */}
+        {order.status === "AWAITING_PAYMENT" && (
+          <div className="mt-5 flex flex-col gap-2 rounded-[4px] bg-amber-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="m-0 font-sans text-body-sm text-amber-900">
+              Đơn đang chờ thanh toán trực tuyến (mô phỏng, không trừ tiền thật).
+              {order.online?.dueAt && <> Hạn thanh toán: <strong>{formatShopDateTime(order.online.dueAt)}</strong>. Quá hạn đơn sẽ tự động hủy.</>}
+            </p>
+            <Link
+              href={`/payment/${order.id}`}
+              className="flex-shrink-0 rounded-full bg-primary px-5 py-2.5 text-center font-sans text-body-sm font-bold text-white transition-colors hover:bg-primary-hover"
+            >
+              Thanh toán
+            </Link>
+          </div>
+        )}
+        {order.status === "PENDING_REFUND" && (
+          <p className="m-0 mt-4 rounded-[4px] bg-amber-50 p-3 font-sans text-body-sm text-amber-900">
+            Đơn đã thanh toán nên cửa hàng sẽ hoàn tiền (mô phỏng). Khi cửa hàng ghi nhận, trạng thái sẽ chuyển sang &quot;Đã hoàn tiền&quot;.
+          </p>
+        )}
+
         {/* Cancel action; only offered while the shop has not started preparing the order. */}
         {order.canCancel && (
           <div className="mt-5 flex flex-col gap-2 border-t border-neutral-border pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -156,6 +179,14 @@ function OrderDetail({
               Hủy đơn hàng
             </Button>
           </div>
+        )}
+        {/* The shop has taken over: say who to ask instead of silently hiding the button. */}
+        {!order.canCancel && order.status !== "CANCELLED" && order.status !== "COMPLETED" && order.status !== "PENDING_REFUND"
+          && order.status !== "REFUNDED" && order.status !== "FAILED_DELIVERY" && (
+          <p className="m-0 mt-5 border-t border-neutral-border pt-4 font-sans text-body-sm text-text-muted">
+            Đơn hàng đã được cửa hàng xử lý nên bạn không thể tự hủy. Nếu cần hỗ trợ, vui lòng liên hệ cửa hàng qua{" "}
+            <a href={`mailto:${SHOP_EMAIL}`} className="font-bold text-primary underline">{SHOP_EMAIL}</a>.
+          </p>
         )}
       </Card>
 
@@ -206,7 +237,7 @@ function OrderDetail({
 
       {/* Payment card: method, payment status, subtotal, shipping fee, total. */}
       <Card title="Thanh toán">
-        <Amount label="Phương thức" value={order.paymentMethod === "COD" ? "Khi nhận hàng (COD)" : order.paymentMethod} />
+        <Amount label="Phương thức" value={PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod} />
         <Amount
           label="Trạng thái"
           value={`${PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}${
@@ -254,11 +285,14 @@ function OrderDetail({
 function CancelOrderDialog({
   orderId,
   expectedStatus,
+  paid,
   onClose,
   onCancelled,
   onStale,
 }: {
   orderId: string;
+  /** Paid online: cancelling leads to a (simulated) refund. */
+  paid: boolean;
   /** The status on screen; the server refuses if the order has moved since (BR-STATUS-12). */
   expectedStatus: CustomerOrderStatus;
   onClose: () => void;
@@ -267,7 +301,6 @@ function CancelOrderDialog({
 }) {
   const [note, setNote] = useState("");
   const account = useAccount();
-  const points = useResource(() => getMyPenalties(), account.role === "CUSTOMER" ? `cancel-points:${orderId}` : null);
   const { busy, error, run } = useAsyncAction();
   const { showToast } = useToast();
 
@@ -308,7 +341,8 @@ function CancelOrderDialog({
         <p className="m-0 text-sm text-text-muted">
           Đơn hàng sẽ bị hủy và không thể khôi phục. Lý do hủy là bắt buộc và sẽ được lưu trong lịch sử đơn hàng.
         </p>
-        {account.role === "CUSTOMER" && <p className="text-sm font-semibold text-amber-800">Hủy đơn này cộng 1 điểm phạt.{points.data ? ` Bạn đang có ${points.data.activePoints} điểm; từ 12 điểm tài khoản sẽ bị đình chỉ.` : " Từ 12 điểm tài khoản sẽ bị đình chỉ."}</p>}
+        {account.role === "CUSTOMER" && <p className="text-sm text-text-secondary">Hủy đơn trước khi chuẩn bị không cộng điểm phạt.</p>}
+        {paid && <p className="m-0 text-sm text-text-secondary">Đơn đã thanh toán trực tuyến (mô phỏng) nên sau khi hủy, đơn chuyển sang &quot;Chờ hoàn tiền&quot; và cửa hàng sẽ ghi nhận hoàn tiền.</p>}
         <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">
           Lý do hủy đơn
           <textarea

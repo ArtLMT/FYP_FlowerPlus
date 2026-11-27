@@ -44,6 +44,7 @@ export const ADVANCE_LABELS: Partial<Record<OrderStatus, string>> = {
 };
 
 export const MANAGED_ORDER_STATUSES: OrderStatus[] = [
+  "AWAITING_PAYMENT",
   "AWAITING_CONFIRMATION",
   "REQUESTED",
   "CHANGES_PROPOSED",
@@ -53,6 +54,8 @@ export const MANAGED_ORDER_STATUSES: OrderStatus[] = [
   "DELIVERING",
   "COMPLETED",
   "CANCELLED",
+  "PENDING_REFUND",
+  "REFUNDED",
   "FAILED_DELIVERY",
 ];
 

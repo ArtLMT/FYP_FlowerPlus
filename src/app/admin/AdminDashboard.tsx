@@ -204,7 +204,7 @@ export default function AdminDashboard({
         {user && allowedDomains.length > 0 && domain === "vouchers" && <VoucherManager />}
         {user && allowedDomains.length > 0 && domain === "categories" && <CategoryManager />}
         {user && allowedDomains.length > 0 && domain === "arrangementTypes" && <ArrangementTypeManager />}
-        {user && allowedDomains.length > 0 && domain === "orders" && <OrderManager stockByOrder={stock.stockByOrder} selectedId={openOrderId} onSelect={(orderId) => pushPlace("orders", orderId)} initialFilter={orderFilter} onStockChanged={stock.reload} viewerId={user.id} />}
+        {user && allowedDomains.length > 0 && domain === "orders" && <OrderManager stockByOrder={stock.stockByOrder} selectedId={openOrderId} onSelect={(orderId) => pushPlace("orders", orderId)} initialFilter={orderFilter} onStockChanged={stock.reload} viewerId={user.id} isAdmin={user.role === "ADMIN"} />}
         {user && allowedDomains.length > 0 && domain === "materials" && <MaterialManager />}
         {user && allowedDomains.length > 0 && domain === "inventory" && <InventoryManager key={batchMaterialId} receiveRequest={receive} initialMaterialId={batchMaterialId} onStockChanged={stock.reload} />}
         {user && allowedDomains.length > 0 && domain === "transactions" && <TransactionLedger onOpenOrder={showOrder} onOpenBatches={showBatches} />}

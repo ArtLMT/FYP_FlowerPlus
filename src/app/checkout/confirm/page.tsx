@@ -6,6 +6,7 @@ import Notice, { NoticeLink } from "@/components/ui/Notice";
 import ProductImage from "@/components/ui/ProductImage";
 import CheckoutGate from "@/features/checkout/components/CheckoutGate";
 import CheckoutHeader from "@/features/checkout/components/CheckoutHeader";
+import PaymentMethodChoice from "@/features/payment/PaymentMethodChoice";
 import Stepper from "@/features/checkout/components/Stepper";
 import { usePlaceOrder } from "@/features/checkout/hooks/use-place-order";
 import { deliverySlotLabel } from "@/lib/services/orders";
@@ -15,7 +16,7 @@ import { formatCalendarDate, formatVND } from "@/lib/utils";
  * Checkout · Confirm — /checkout/confirm  (step 2 of 3)
  *
  * The current Cart lines and prices, the chosen address, delivery date and slot and note, then a
- * COD order.
+ * COD or simulated online order.
  */
 export default function ConfirmPage() {
   return (
@@ -36,7 +37,7 @@ export default function ConfirmPage() {
  * the bottom. Submit logic lives in `features/checkout/hooks/use-place-order.ts`.
  */
 function ConfirmView() {
-  const { cart, selection, address, needsNewSelection, placing, error, priceChanged, submit, voucherCode, voucherQuote, droppedVoucher, shippingEstimate, payableTotal } = usePlaceOrder();
+  const { cart, selection, address, needsNewSelection, paymentMethod, setPaymentMethod, placing, error, priceChanged, submit, voucherCode, voucherQuote, droppedVoucher, shippingEstimate, payableTotal } = usePlaceOrder();
 
   // Delivery choices are missing or stale: ask the customer to pick them again.
   if (needsNewSelection || !selection) {
@@ -133,11 +134,15 @@ function ConfirmView() {
               )}
             </div>
 
-            {/* Payment method (COD only). */}
+            {/* Payment method: COD, or the simulated online gateway (no real money). */}
             <h2 className="font-serif font-medium text-[27px] mt-7 mb-[14px] px-[22px]">Thanh toán</h2>
-            <div className="px-[22px] flex items-center gap-[14px] py-3">
-              <span className="material-symbols-outlined text-text-secondary">payments</span>
-              <span className="font-sans text-[17px] text-text-primary">Thanh toán khi nhận hàng (COD)</span>
+            <div className="px-[22px]">
+              <PaymentMethodChoice value={paymentMethod} onChange={setPaymentMethod} disabled={placing} />
+              {paymentMethod === "ONLINE" && (
+                <p className="font-sans text-body-sm text-text-muted mt-2 mb-0">
+                  Sau khi đặt hàng bạn sẽ được chuyển đến cổng thanh toán mô phỏng và cần thanh toán trong 15 phút, nếu không đơn sẽ tự động bị hủy.
+                </p>
+              )}
             </div>
           </div>
 
@@ -159,7 +164,7 @@ function ConfirmView() {
               </div>
               <p className="font-sans text-body-sm text-text-muted mt-1 mb-0">
                 {shippingEstimate.state === "no-area"
-                  ? <>Địa chỉ chưa có phường/xã. <Link href="/account/info" className="text-primary underline">Sửa địa chỉ</Link> để xem phí.</>
+                  ? <>Địa chỉ chưa có phường/xã. <Link href="/account/info" className="text-primary underline">Sửa địa chỉ</Link> để xem phí và đặt hàng.</>
                   : shippingEstimate.state === "error" ? shippingEstimate.message
                     : "Theo Giao Hàng Nhanh (GHN), đã cộng vào tổng tiền."}
               </p>
@@ -183,7 +188,7 @@ function ConfirmView() {
             <PlaceOrderButton
               className="hidden md:block w-full text-center bg-primary text-white rounded-full py-4 mt-5 font-sans font-bold text-body-sm tracking-[0.1em] hover:bg-primary-hover transition-colors"
               placing={placing}
-              disabled={placing || !address || shippingEstimate.state === "loading"}
+              disabled={placing || !address || shippingEstimate.state === "loading" || shippingEstimate.state === "no-area"}
               onClick={() => void submit()}
             />
           </aside>
@@ -195,7 +200,7 @@ function ConfirmView() {
         <PlaceOrderButton
           className="block w-full text-center bg-primary text-white rounded-full py-[19px] font-sans font-bold text-body-sm tracking-[0.1em] hover:bg-primary-hover transition-colors"
           placing={placing}
-          disabled={placing || !address || shippingEstimate.state === "loading"}
+          disabled={placing || !address || shippingEstimate.state === "loading" || shippingEstimate.state === "no-area"}
           onClick={() => void submit()}
         />
       </div>

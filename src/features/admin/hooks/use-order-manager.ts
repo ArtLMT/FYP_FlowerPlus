@@ -7,6 +7,8 @@ import {
   failManagementDelivery,
   getManagementOrder,
   listManagementOrders,
+  listRefundsDue,
+  refundManagementOrder,
   type CourierInput,
   type FailedDeliveryReason,
   type ManagementOrder,
@@ -37,6 +39,8 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
   const [status, setStatusValue] = useState<OrderStatus | "">(initialFilter?.status ?? "");
   const [type, setTypeValue] = useState<OrderType | "">(initialFilter?.type ?? "");
   const [sort, setSortValue] = useState<"createdAt" | "deliveryWish">("createdAt");
+  /** Admin only: list the orders that still owe a refund instead of the filtered queue. */
+  const [refundsDue, setRefundsDueValue] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [shownId, setShownId] = useState(selectedId);
@@ -48,8 +52,10 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
   }
 
   const list = useResource(
-    () => listManagementOrders({ page: pageNumber, size: PAGE_SIZE, status: status || undefined, type: type || undefined, sort }),
-    `${pageNumber}|${status}|${type}|${sort}`,
+    () => refundsDue
+      ? listRefundsDue({ page: pageNumber, size: PAGE_SIZE })
+      : listManagementOrders({ page: pageNumber, size: PAGE_SIZE, status: status || undefined, type: type || undefined, sort }),
+    `${pageNumber}|${status}|${type}|${sort}|${refundsDue}`,
   );
   const detail = useResource(
     () => getManagementOrder(selectedId as string),
@@ -67,6 +73,11 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
 
   function setType(next: OrderType | "") {
     setTypeValue(next);
+    setPageNumber(0);
+  }
+
+  function setRefundsDue(next: boolean) {
+    setRefundsDueValue(next);
     setPageNumber(0);
   }
 
@@ -111,6 +122,8 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
     setType,
     sort,
     setSort,
+    refundsDue,
+    setRefundsDue,
     selectedId,
     selectOrder,
     closeOrder: () => onSelect(null),
@@ -138,6 +151,12 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
       const shown = order;
       return shown
         ? mutate(() => failManagementDelivery(shown.id, reason, note, shown.status), "Đã ghi nhận giao hàng không thành công.")
+        : Promise.resolve(false);
+    },
+    refund: (note: string) => {
+      const shown = order;
+      return shown
+        ? mutate(() => refundManagementOrder(shown.id, shown.status, note), "Đã ghi nhận hoàn tiền (mô phỏng).")
         : Promise.resolve(false);
     },
     propose: (basedOnTermsNo: number, input: ProposalInput) => {

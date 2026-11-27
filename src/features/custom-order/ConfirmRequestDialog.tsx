@@ -2,14 +2,15 @@ import Button from "@/components/ui/Button";
 import ModalDialog from "@/components/ui/ModalDialog";
 import { UNITS, type Material } from "@/features/custom-order/QuantityStepper";
 import ShippingFeeRow, { type ShippingEstimate } from "@/features/custom-order/ShippingFeeRow";
-import { deliverySlotLabel, type DeliveryTimeSlot } from "@/lib/services/orders";
+import PaymentMethodChoice from "@/features/payment/PaymentMethodChoice";
+import { deliverySlotLabel, type DeliveryTimeSlot, type PaymentMethod } from "@/lib/services/orders";
 import { formatCalendarDate, formatVND } from "@/lib/utils";
 
 const CANCEL_BUTTON = "min-h-11 rounded-lg border border-neutral-border bg-white px-4 text-sm font-semibold text-text-secondary";
 const MAIN_BUTTON = "min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover";
 
 /** The last look before a custom request goes to the shop (screen inventory K5). */
-export default function ConfirmRequestDialog({ typeName, lines, subtotal, fee, shippingEstimate, estimate, address, date, slot, submitting, onClose, onSend }: {
+export default function ConfirmRequestDialog({ typeName, lines, subtotal, fee, shippingEstimate, estimate, address, date, slot, paymentMethod, onPaymentMethodChange, submitting, onClose, onSend }: {
   typeName: string;
   lines: { material: Material; quantity: number }[];
   subtotal: number;
@@ -19,6 +20,8 @@ export default function ConfirmRequestDialog({ typeName, lines, subtotal, fee, s
   address: string;
   date: string;
   slot: DeliveryTimeSlot | "";
+  paymentMethod: PaymentMethod;
+  onPaymentMethodChange: (method: PaymentMethod) => void;
   submitting: boolean;
   onClose: () => void;
   onSend: () => void;
@@ -50,8 +53,15 @@ export default function ConfirmRequestDialog({ typeName, lines, subtotal, fee, s
     <div className="mt-3 space-y-1 border-t border-neutral-border pt-3 font-sans text-body-sm text-text-secondary">
       <p className="m-0"><strong className="text-text-primary">Giao đến:</strong> {address}</p>
       <p className="m-0"><strong className="text-text-primary">Thời gian mong muốn:</strong> {date ? `${formatCalendarDate(date)}${slot ? ` · ${deliverySlotLabel(slot)}` : ""}` : "Không chọn"}</p>
-      <p className="m-0"><strong className="text-text-primary">Thanh toán:</strong> Tiền mặt khi nhận hàng (COD)</p>
     </div>
-    <p className="m-0 mt-3 rounded-lg bg-neutral-surface p-3 font-sans text-body-sm text-text-primary">Cửa hàng sẽ xem yêu cầu và có thể đề xuất thay đổi. Đơn chỉ được xác nhận sau khi cửa hàng duyệt.</p>
+    <div className="mt-3 border-t border-neutral-border pt-3">
+      <p className="m-0 mb-2 font-sans text-body-sm font-bold text-text-primary">Thanh toán</p>
+      <PaymentMethodChoice value={paymentMethod} onChange={onPaymentMethodChange} disabled={submitting} name="custom-payment-method" />
+    </div>
+    <p className="m-0 mt-3 rounded-lg bg-neutral-surface p-3 font-sans text-body-sm text-text-primary">
+      {paymentMethod === "ONLINE"
+        ? "Cửa hàng sẽ xem yêu cầu và có thể đề xuất thay đổi. Sau khi cửa hàng duyệt, bạn có 3 ngày để thanh toán trên cổng mô phỏng (không trừ tiền thật); quá hạn đơn sẽ tự động hủy."
+        : "Cửa hàng sẽ xem yêu cầu và có thể đề xuất thay đổi. Đơn chỉ được xác nhận sau khi cửa hàng duyệt."}
+    </p>
   </ModalDialog>;
 }

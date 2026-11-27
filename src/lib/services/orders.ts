@@ -23,6 +23,18 @@ export type PlacedOrderStatus = OrderStatus;
 
 export type OrderType = "STANDARD" | "CUSTOM";
 
+/** COD is the default; ONLINE is the simulated gateway (no real money moves). */
+export type PaymentMethod = "COD" | "ONLINE";
+
+/**
+ * An online order's payment facts; null for COD. `dueAt` is set only while payment is awaited;
+ * `refundDue` is true while the shop still owes the money back.
+ */
+export interface OnlinePayment {
+  dueAt: string | null;
+  refundDue: boolean;
+}
+
 export type TermsState = "REQUESTED" | "PENDING" | "ACCEPTED" | "DECLINED" | "REPLACED";
 
 /** One version of a custom order's terms; a snapshot that never changes after it is written. */
@@ -151,9 +163,11 @@ export interface CustomerOrder {
   voucherDiscountValue: number | null;
   voucherDiscountAmount: number | null;
   total: number;
-  paymentMethod: "COD" | (string & {});
+  paymentMethod: PaymentMethod | (string & {});
   paymentStatus: string;
   paidAt: string | null;
+  /** Null for COD. */
+  online: OnlinePayment | null;
   createdAt: string;
   /** Oldest first; READY rows are left out. A cancellation carries its note. */
   history: { status: CustomerOrderStatus; note: string | null; createdAt: string }[];
@@ -204,10 +218,12 @@ export interface PlaceOrderInput {
   /** Current payable Cart total the customer reviewed; the server recalculates and compares it. */
   expectedTotal: number;
   voucherCode?: string;
+  /** Left out means COD. */
+  paymentMethod?: PaymentMethod;
 }
 
 /**
- * COD checkout. The reviewed total is sent only as a stale-price guard; the server recalculates it.
+ * Checkout (COD or simulated online). The reviewed total is sent only as a stale-price guard; the server recalculates it.
  */
 export const placeOrder = (input: PlaceOrderInput) =>
   api<PlacedOrder>("/api/orders", {
@@ -255,9 +271,11 @@ export interface ManagementOrder extends ManagementOrderSummary {
   voucherDiscountType: "FIXED" | "PERCENTAGE" | null;
   voucherDiscountValue: number | null;
   voucherDiscountAmount: number | null;
-  paymentMethod: "COD" | string;
+  paymentMethod: PaymentMethod | string;
   paymentStatus: string;
   paidAt: string | null;
+  /** Null for COD. */
+  online: OnlinePayment | null;
   /** The courier carrying COD cash, as typed at Delivering (BR-PAY-13). */
   courierReference: string | null;
   courierName: string | null;
@@ -408,5 +426,27 @@ export function cancelManagementOrder(id: string, note: string, expectedStatus: 
     method: "POST",
     body: { note, expectedStatus, requestedByCustomer },
     errors: managementErrors,
+  });
+}
+
+/** Admin only: orders paid online that still owe the money back (Pending Refund, or a refundable Failed Delivery). */
+export function listRefundsDue(query: { page: number; size: number }) {
+  return api<Page<ManagementOrderSummary>>(withQuery("/api/admin/orders/refunds-due", query), { errors: managementErrors });
+}
+
+const refundErrors: ErrorMessages = {
+  codes: {
+    ...managementErrors.codes,
+    ORDER_INVALID_STATE: "Đơn hàng không còn ở trạng thái cần hoàn tiền. Hãy tải lại trước khi thao tác.",
+  },
+  fields: () => ({ note: ["Ghi chú tối đa 500 ký tự."] }),
+};
+
+/** Records the simulated refund (Admin only); no money moves. A refunded Failed Delivery keeps its status. */
+export function refundManagementOrder(id: string, expectedStatus: OrderStatus, note: string) {
+  return api<ManagementOrder>(path`/api/admin/orders/${id}/refund`, {
+    method: "POST",
+    body: { expectedStatus, note: note || null },
+    errors: refundErrors,
   });
 }

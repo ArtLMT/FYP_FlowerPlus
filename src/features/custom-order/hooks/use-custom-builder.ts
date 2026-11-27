@@ -4,7 +4,7 @@ import { asApiError, type ApiError } from "@/lib/api";
 import { useResource } from "@/lib/hooks/use-resource";
 import { getAddresses, hasDeliveryArea, type AccountAddress } from "@/lib/services/addresses";
 import { getCustomOrderOptions, submitCustomOrder, type CustomOrderOptions } from "@/lib/services/custom-orders";
-import type { DeliveryTimeSlot } from "@/lib/services/orders";
+import type { DeliveryTimeSlot, PaymentMethod } from "@/lib/services/orders";
 import { quoteCustomShippingFee } from "@/lib/services/shipping";
 import { shippingFeeOf, type ShippingEstimate } from "@/features/custom-order/ShippingFeeRow";
 import { useCart } from "@/features/cart/cart-provider";
@@ -35,6 +35,7 @@ export function useCustomBuilder() {
   const [pickedAddressId, setAddressId] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [slot, setSlot] = useState<DeliveryTimeSlot | "">("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +83,8 @@ export function useCustomBuilder() {
     ...(hasFlower ? [] : ["Chọn ít nhất một loại hoa"]),
     ...(chosen.length > MAX_LINES ? [`Chọn tối đa ${MAX_LINES} loại nguyên liệu`] : []),
     ...(addressId === null ? ["Thêm địa chỉ giao hàng"] : []),
+    // No GHN area means no fee to charge; sending would ship the bouquet for free.
+    ...(address !== null && !addressHasArea ? ["Chọn phường/xã cho địa chỉ giao hàng"] : []),
     ...(dateValid ? [] : ["Chọn ngày giao từ hôm nay trở đi"]),
   ];
   const canSubmit = missing.length === 0 && !submitting && shippingEstimate.state !== "loading";
@@ -112,6 +115,7 @@ export function useCustomBuilder() {
         deliveryDate: date || undefined,
         deliveryTimeSlot: date && slot ? slot : undefined,
         customerNote: customerNote.trim() || undefined,
+        paymentMethod,
       });
       router.push(`/account/orders/${order.id}`);
     } catch (cause) {
@@ -160,6 +164,8 @@ export function useCustomBuilder() {
     submitting,
     error,
     confirming,
+    paymentMethod,
+    setPaymentMethod,
     askToConfirm: (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (canSubmit) setConfirming(true);

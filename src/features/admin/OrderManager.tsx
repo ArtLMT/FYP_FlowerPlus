@@ -29,7 +29,7 @@ const formatTime = (instant: string) => new Intl.DateTimeFormat("vi-VN", {
  * - Change status text, button text, or badge colours in `order-labels.ts`.
  * - Change loading/mutation behaviour in `hooks/use-order-manager.ts`.
  */
-export default function OrderManager({ stockByOrder, selectedId, onSelect, initialFilter, onStockChanged, viewerId }: {
+export default function OrderManager({ stockByOrder, selectedId, onSelect, initialFilter, onStockChanged, viewerId, isAdmin = false }: {
   /** Stock coverage of each waiting Order, from the shell's stock check. */
   stockByOrder?: Map<string, OrderStock>;
   /** The Order open in detail (kept in the URL by the admin shell), or null for the list. */
@@ -40,6 +40,8 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
   onStockChanged?: () => void;
   /** The signed-in account's id, so the detail page can say "Bạn" for its own actions. */
   viewerId?: string;
+  /** Only an Admin records refunds (Finance H10); the server refuses Staff too. */
+  isAdmin?: boolean;
 }) {
   const m = useOrderManager({ selectedId, onSelect, initialFilter, onStockChanged });
   // Where the list was scrolled when an Order opened, so "Quay lại" lands on the same rows.
@@ -65,11 +67,13 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
     feedback={m.feedback}
     stock={stockByOrder?.get(m.selectedId)}
     viewerId={viewerId}
+    isAdmin={isAdmin}
     onBack={m.closeOrder}
     onReload={m.reloadOrder}
     onAdvance={m.advance}
     onCancel={m.cancel}
     onFailDelivery={m.failDelivery}
+    onRefund={m.refund}
     onPropose={m.propose}
     onApprove={m.approve}
   />;
@@ -83,16 +87,17 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
             <p className="mt-1 text-sm text-text-muted">Xác nhận, chuyển bước hoặc hủy đơn. Nội dung đơn hàng không thể chỉnh sửa.</p>
           </div>
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end xl:justify-end">
+            {isAdmin && <Button type="button" aria-pressed={m.refundsDue} onClick={() => m.setRefundsDue(!m.refundsDue)} className={`min-h-11 rounded-lg border px-4 text-sm font-semibold ${m.refundsDue ? "border-primary bg-primary text-white" : "border-neutral-border bg-white text-text-secondary hover:border-primary hover:text-primary-deep"}`}>Cần hoàn tiền</Button>}
             <label className="flex flex-col sm:min-w-56 gap-1 text-xs font-semibold text-text-secondary">
               Trạng thái
-              <select value={m.status} onChange={(event) => m.setStatus(event.target.value as OrderStatus | "")} className={INPUT}>
+              <select value={m.status} disabled={m.refundsDue} onChange={(event) => m.setStatus(event.target.value as OrderStatus | "")} className={INPUT}>
                 <option value="">Tất cả trạng thái</option>
                 {MANAGED_ORDER_STATUSES.map((status) => <option key={status} value={status}>{ORDER_STATUS_LABELS[status]}</option>)}
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">
               Loại đơn
-              <select value={m.type} onChange={(event) => m.setType(event.target.value as OrderType | "")} className={INPUT}>
+              <select value={m.type} disabled={m.refundsDue} onChange={(event) => m.setType(event.target.value as OrderType | "")} className={INPUT}>
                 <option value="">Tất cả</option>
                 <option value="STANDARD">Đơn thường</option>
                 <option value="CUSTOM">Thiết kế riêng</option>
@@ -100,7 +105,7 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">
               Sắp xếp
-              <select value={m.sort} onChange={(event) => m.setSort(event.target.value as "createdAt" | "deliveryWish")} className={INPUT}>
+              <select value={m.sort} disabled={m.refundsDue} onChange={(event) => m.setSort(event.target.value as "createdAt" | "deliveryWish")} className={INPUT}>
                 <option value="createdAt">Mới nhất</option>
                 <option value="deliveryWish">Thời gian mong muốn</option>
               </select>
@@ -113,7 +118,7 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
       {m.listError && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{m.listError}</p>}
 
       {m.loading ? <SkeletonRows label="Đang tải đơn hàng…" />
-        : m.page?.content.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-border py-12 text-center text-sm text-text-muted">Không có đơn hàng phù hợp.</p>
+        : m.page?.content.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-border py-12 text-center text-sm text-text-muted">{m.refundsDue ? "Không có đơn nào cần hoàn tiền." : "Không có đơn hàng phù hợp."}</p>
           : m.page && <>
             {/* Below xl: one card per Order (phones and narrow laptops); the table from xl up. */}
             <ul className="space-y-2.5 xl:hidden">

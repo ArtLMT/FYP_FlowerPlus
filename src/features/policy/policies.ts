@@ -2,7 +2,7 @@
  * The shop's policy texts, shown at /policies/<slug>.
  *
  * Each sentence states what the shop does today. A rule that is decided but not built yet
- * (online payment and refunds, the wish card) is left out on
+ * (the wish card) is left out on
  * purpose: add it here when the feature is built, not before.
  */
 
@@ -24,7 +24,7 @@ export interface Policy {
 }
 
 /** Shown under every title. Change it whenever a text below changes. */
-export const POLICY_UPDATED = "25/11/2026";
+export const POLICY_UPDATED = "28/11/2026";
 
 export const POLICY_ORDER: PolicySlug[] = ["terms", "privacy", "orders", "delivery"];
 
@@ -61,7 +61,7 @@ export const POLICIES: Record<PolicySlug, Policy> = {
           "Một số mã yêu cầu giá trị đơn tối thiểu, và một số mã chỉ dành cho khách được cửa hàng gửi tặng.",
           "Mã giảm trên tiền hàng sau khi đã trừ giảm giá của sản phẩm, và không giảm phí giao hàng.",
           "Mã giảm giá không áp dụng cho đơn thiết kế riêng.",
-          "Khi đơn bị hủy trước lúc cửa hàng chuẩn bị, lượt dùng mã được trả lại. Mã đã hết hạn thì vẫn không dùng lại được.",
+          "Khi đơn bị hủy trước lúc cửa hàng chuẩn bị, hoặc giao không thành do cửa hàng hay đơn vị vận chuyển, lượt dùng mã được trả lại. Giao không thành do khách thì lượt dùng không được trả. Mã đã hết hạn thì vẫn không dùng lại được.",
         ],
       },
       {
@@ -71,7 +71,7 @@ export const POLICIES: Record<PolicySlug, Policy> = {
           "Giá tạm tính là giá cuối cùng, trừ khi cửa hàng gửi đề xuất thay đổi.",
           "Cửa hàng có thể đề xuất thay đổi nguyên liệu hoặc giá. Bạn nhận email báo tin, rồi chấp nhận hoặc từ chối đề xuất trên trang đơn hàng.",
           "Yêu cầu chỉ được thực hiện sau khi cửa hàng duyệt. Cửa hàng có thể hủy yêu cầu và ghi rõ lý do.",
-          "Đơn thiết kế riêng được thanh toán khi nhận hàng.",
+          "Đơn thiết kế riêng thanh toán khi nhận hàng, hoặc trực tuyến sau khi cửa hàng duyệt (cổng thanh toán mô phỏng, xem Chính sách đặt hàng, hủy đơn và hoàn tiền).",
         ],
       },
       {
@@ -152,23 +152,28 @@ export const POLICIES: Record<PolicySlug, Policy> = {
         heading: "Đặt hàng",
         items: [
           "Bạn cần đăng nhập để đặt hàng.",
-          "Hoa được làm sau khi bạn đặt. Đơn mới ở trạng thái \"Chờ xác nhận\" cho đến khi cửa hàng xác nhận và bắt đầu chuẩn bị.",
-          "Đơn hàng đi qua các trạng thái: Chờ xác nhận, Đang chuẩn bị, Đang giao, Hoàn tất.",
+          "Hoa được làm sau khi bạn đặt. Đơn thanh toán khi nhận hàng ở trạng thái \"Chờ xác nhận\" cho đến khi cửa hàng xác nhận và bắt đầu chuẩn bị.",
+          "Đơn thanh toán khi nhận hàng đi qua các trạng thái: Chờ xác nhận, Đang chuẩn bị, Đang giao, Hoàn tất. Đơn thanh toán trực tuyến đi qua: Chờ thanh toán, Đã xác nhận, Đang chuẩn bị, Đang giao, Hoàn tất.",
         ],
       },
       {
         heading: "Thanh toán",
         items: [
-          "Hiện cửa hàng chỉ nhận thanh toán khi nhận hàng. Website chưa hỗ trợ thanh toán trực tuyến.",
-          "Bạn hoặc người nhận trả đủ tiền cho người giao hàng trước khi nhận hoa.",
+          "Khi đặt hàng hoặc gửi yêu cầu thiết kế riêng, bạn chọn thanh toán khi nhận hàng (COD) hoặc thanh toán trực tuyến.",
+          "Thanh toán khi nhận hàng: bạn hoặc người nhận trả đủ tiền cho người giao hàng trước khi nhận hoa.",
+          "Thanh toán trực tuyến hiện là mô phỏng: cổng thanh toán là một trang của website, không trừ tiền thật và không kết nối ngân hàng nào.",
+          "Đơn thường thanh toán trực tuyến phải được thanh toán trong 15 phút kể từ khi đặt. Đơn thiết kế riêng có 3 ngày kể từ khi cửa hàng duyệt. Quá hạn mà chưa thanh toán, đơn tự động bị hủy và không cộng điểm phạt.",
+          "Thanh toán thất bại chỉ kết thúc lần thử đó: bạn có thể thử lại trước hạn.",
+          "Nếu bạn chọn thanh toán trực tuyến cho đơn tặng, người nhận không phải trả tiền khi nhận hoa.",
+          "Đơn có tổng tiền phải trả bằng 0 không cần thanh toán, và được xử lý như đơn thanh toán khi nhận hàng.",
         ],
       },
       {
         heading: "Hủy đơn",
         items: [
-          "Đơn thường: bạn tự hủy được khi đơn còn ở trạng thái \"Chờ xác nhận\".",
+          "Đơn thường: bạn tự hủy được khi đơn ở trạng thái \"Chờ xác nhận\", \"Chờ thanh toán\" hoặc \"Đã xác nhận\" (đã thanh toán trực tuyến, cửa hàng chưa bắt đầu chuẩn bị).",
           "Đơn thiết kế riêng: bạn tự hủy được khi yêu cầu đang chờ duyệt, khi đang có đề xuất chờ bạn trả lời, hoặc khi đơn đã được xác nhận nhưng cửa hàng chưa bắt đầu chuẩn bị.",
-          "Khi cửa hàng đã bắt đầu chuẩn bị, đơn không hủy được nữa.",
+          "Khi cửa hàng đã bắt đầu chuẩn bị, bạn không tự hủy được nữa. Nếu cần hỗ trợ, hãy liên hệ cửa hàng.",
           "Khi hủy, bạn cần ghi lý do.",
           "Cửa hàng cũng có thể hủy đơn trước khi chuẩn bị. Lý do được ghi trên trang đơn hàng của bạn.",
           "Đơn đã hủy không khôi phục được. Nếu vẫn muốn mua, bạn đặt một đơn mới.",
@@ -177,7 +182,7 @@ export const POLICIES: Record<PolicySlug, Policy> = {
       {
         heading: "Điểm phạt và tài khoản",
         paragraphs: [
-          "Điểm phạt chỉ áp dụng cho tài khoản Khách hàng. Hủy đơn COD trước khi chuẩn bị cộng 1 điểm, kể cả khi nhờ nhân viên hủy. Cửa hàng tự hủy không cộng điểm.",
+          "Điểm phạt chỉ áp dụng cho tài khoản Khách hàng. Hủy đơn trước khi chuẩn bị không cộng điểm, kể cả đơn thanh toán trực tuyến (đã hoặc chưa thanh toán) và kể cả khi nhờ nhân viên hủy. Cửa hàng tự hủy cũng không cộng điểm.",
           "Giao hàng thất bại do khách từ chối nhận, không liên lạc được hoặc sai địa chỉ cộng 6 điểm. Sự cố đơn vị vận chuyển hoặc hoa hỏng trong quá trình giao không cộng điểm.",
           "Điểm hết hiệu lực sau 6 tháng. Đủ 12 điểm đang hiệu lực, tài khoản bị đình chỉ: không thể đặt đơn mới, gửi hoặc chấp nhận thiết kế riêng hay dùng voucher; vẫn có thể đăng nhập, xem và hủy đơn đủ điều kiện, dùng giỏ hàng và xem sổ địa chỉ.",
           "Điểm hết hạn không tự gỡ đình chỉ. Quản trị viên xem xét việc gỡ đình chỉ hoặc khóa vĩnh viễn, ghi lại lý do. Gỡ đình chỉ không xóa điểm; lần vi phạm tiếp theo có thể làm tài khoản bị đình chỉ lại.",
@@ -186,7 +191,10 @@ export const POLICIES: Record<PolicySlug, Policy> = {
       {
         heading: "Hoàn tiền",
         paragraphs: [
-          "Vì hiện cửa hàng chỉ nhận thanh toán khi nhận hàng, đơn bị hủy không phát sinh khoản tiền nào cần hoàn.",
+          "Đơn thanh toán khi nhận hàng bị hủy không phát sinh khoản tiền nào cần hoàn.",
+          "Đơn đã thanh toán trực tuyến mà bị hủy trước khi cửa hàng chuẩn bị sẽ chuyển sang \"Chờ hoàn tiền\", sau đó \"Đã hoàn tiền\" khi Quản trị viên ghi nhận. Hoàn tiền là toàn bộ số tiền đã thanh toán.",
+          "Hiện việc hoàn tiền là mô phỏng: Quản trị viên chỉ ghi nhận trên website, không có tiền thật chuyển đi.",
+          "Giao hàng thất bại với đơn đã thanh toán trực tuyến: nếu do cửa hàng hoặc đơn vị vận chuyển, bạn được hoàn toàn bộ tiền; nếu do khách (từ chối nhận, không liên lạc được, sai địa chỉ), đơn không được hoàn tiền và bị cộng 6 điểm phạt.",
         ],
       },
       {
@@ -231,14 +239,14 @@ export const POLICIES: Record<PolicySlug, Policy> = {
         // shipping.md rule 4 (since 18 Nov 2026): the fee is GHN's quote, charged with the order.
         items: [
           "Đơn hàng được giao qua Giao Hàng Nhanh (GHN). Phí giao hàng là phí GHN báo cho kiện hàng của bạn đến địa chỉ đã chọn.",
-          "Phí giao hàng hiện ở bước xác nhận, trong \"Tổng cộng\", trước khi bạn đặt hàng, và được thu cùng tiền hàng khi nhận hoa.",
+          "Phí giao hàng hiện ở bước xác nhận, trong \"Tổng cộng\", trước khi bạn đặt hàng, và được thu cùng tiền hàng khi nhận hoa, hoặc nằm trong số tiền thanh toán trực tuyến.",
           "Đơn thiết kế riêng cũng tính phí GHN cho một bó hoa đến địa chỉ đã chọn: phí hiện trong \"Tạm tính\" trước khi gửi yêu cầu, được giữ nguyên từ lúc gửi và cộng vào tổng tiền của đơn.",
-          "Địa chỉ chưa chọn phường/xã theo danh sách của GHN được giao miễn phí.",
+          "Địa chỉ chưa chọn phường/xã theo danh sách của GHN chưa tính được phí giao, nên chưa thể đặt hàng hay gửi yêu cầu thiết kế riêng. Hãy sửa địa chỉ và chọn phường/xã trước.",
         ],
       },
       {
         heading: "Thanh toán khi nhận hàng",
-        paragraphs: ["Người nhận trả đủ tiền cho người giao hàng trước khi nhận hoa."],
+        paragraphs: ["Với đơn thanh toán khi nhận hàng, người nhận trả đủ tiền cho người giao hàng trước khi nhận hoa. Với đơn đã thanh toán trực tuyến, người nhận không phải trả thêm khoản nào."],
       },
     ],
   },
