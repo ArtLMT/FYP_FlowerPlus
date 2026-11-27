@@ -71,6 +71,7 @@ export const POLICIES: Record<PolicySlug, Policy> = {
           "Giá tạm tính là giá cuối cùng, trừ khi cửa hàng gửi đề xuất thay đổi.",
           "Cửa hàng có thể đề xuất thay đổi nguyên liệu hoặc giá. Bạn nhận email báo tin, rồi chấp nhận hoặc từ chối đề xuất trên trang đơn hàng.",
           "Yêu cầu chỉ được thực hiện sau khi cửa hàng duyệt. Cửa hàng có thể hủy yêu cầu và ghi rõ lý do.",
+          "Mỗi khách hàng có tối đa 3 yêu cầu thiết kế riêng đang chờ xử lý (chờ duyệt hoặc đang có đề xuất) cùng lúc; yêu cầu đã hủy hoặc đã được duyệt không còn tính vào giới hạn này.",
           "Đơn thiết kế riêng thanh toán khi nhận hàng, hoặc trực tuyến sau khi cửa hàng duyệt (cổng thanh toán mô phỏng, xem Chính sách đặt hàng, hủy đơn và hoàn tiền).",
         ],
       },
@@ -215,7 +216,7 @@ export const POLICIES: Record<PolicySlug, Policy> = {
         heading: "Khu vực giao hàng",
         items: [
           `Cửa hàng giao hàng trong ${DELIVERY_AREA}.`,
-          "Website không tự kiểm tra khu vực của địa chỉ. Nếu địa chỉ nằm ngoài khu vực giao, cửa hàng sẽ hủy đơn và ghi rõ lý do trên trang đơn hàng của bạn.",
+          "Biểu mẫu địa chỉ chỉ cho chọn TP. Hồ Chí Minh, nên không thể lưu địa chỉ ở nơi khác.",
         ],
       },
       {

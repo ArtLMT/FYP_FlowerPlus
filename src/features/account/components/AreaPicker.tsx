@@ -41,6 +41,7 @@ export default function AreaPicker({
         messages={messages.provinceId}
         onChange={(next) => onChange({ provinceId: next === "" ? null : Number(next), wardId: null })}
       />
+      <p className="-mt-2 text-sm text-text-secondary">Cửa hàng chỉ giao trong TP. Hồ Chí Minh.</p>
       <AreaSelect
         name="wardId"
         label="Phường/Xã"

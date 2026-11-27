@@ -64,9 +64,9 @@ export default function CustomOrderCards({ order, onChanged, onStale, cardClassN
           {changes.map((change) => <li key={change} className="px-3 py-2 break-words">{change}</li>)}
         </ul>
       </>}
-      <p className="m-0 mb-1 font-sans text-body-sm font-bold uppercase tracking-wide text-text-secondary">Bó hoa đề xuất</p>
+      <p className="m-0 mb-1 font-sans text-body-sm font-bold uppercase tracking-wide text-text-secondary">Bó hoa đề xuất · {pending.arrangementTypeName}</p>
       <Materials terms={pending} />
-      <p className="font-serif font-semibold text-[20px] text-primary-deep m-0 mt-2">Giá đề xuất {formatVND(pending.price)}</p>
+      <AcceptSummary order={order} terms={pending} />
       {error && !declining && <p role="alert" className="m-0 mt-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button type="button" disabled={busy} onClick={() => setDeclining(true)} className="rounded-full border-[1.5px] border-neutral-border bg-white px-5 py-2.5 font-sans text-body-sm font-bold text-text-secondary">Từ chối</Button>
@@ -101,6 +101,34 @@ export default function CustomOrderCards({ order, onChanged, onStale, cardClassN
       }}
     />}
   </>;
+}
+
+/**
+ * Everything the customer agrees to by pressing Accept: the flower price (with its parts when they
+ * add up), the delivery fee fixed at the request, the final total, and how and when it is paid.
+ * Accepting agrees the terms; the shop still approves (BR-CUS-08).
+ */
+function AcceptSummary({ order, terms }: { order: CustomerOrder; terms: CustomOrderTerms }) {
+  const price = Number(terms.price);
+  const fee = Number(order.shippingFee);
+  const parts = price === Number(terms.materialsSubtotal) + Number(terms.labourFee);
+  const online = order.paymentMethod === "ONLINE";
+  return <dl className="m-0 mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 font-sans text-[16px] text-text-secondary">
+    <dt>Giá bó hoa (đề xuất)</dt><dd className="m-0 text-right">{formatVND(price)}</dd>
+    {parts && <>
+      <dt className="pl-3 text-body-sm text-text-muted">Nguyên liệu</dt><dd className="m-0 text-right text-body-sm text-text-muted">{formatVND(terms.materialsSubtotal)}</dd>
+      <dt className="pl-3 text-body-sm text-text-muted">Phí công kiểu cắm</dt><dd className="m-0 text-right text-body-sm text-text-muted">{formatVND(terms.labourFee)}</dd>
+    </>}
+    <dt>Phí giao hàng (GHN, giữ nguyên từ lúc gửi yêu cầu)</dt><dd className="m-0 text-right">{formatVND(fee)}</dd>
+    <dt className="mt-1 border-t border-neutral-border pt-2 font-bold text-text-primary">Tổng phải trả</dt>
+    <dd className="m-0 mt-1 border-t border-neutral-border pt-2 text-right font-serif text-[20px] font-semibold text-primary-deep">{formatVND(price + fee)}</dd>
+    <dt className="col-span-2 mt-2 text-body-sm text-text-muted">
+      {online
+        ? "Thanh toán trực tuyến (mô phỏng): sau khi cửa hàng duyệt, bạn có 3 ngày để thanh toán; quá hạn đơn tự hủy, không cộng điểm phạt."
+        : "Thanh toán khi nhận hàng (COD): người nhận trả đủ tổng tiền cho người giao hàng."}
+      {" "}Chấp nhận là đồng ý với thiết kế và giá này; cửa hàng sẽ duyệt đơn sau đó.
+    </dt>
+  </dl>;
 }
 
 function DeclineDialog({ busy, error, onClose, onDecline }: {

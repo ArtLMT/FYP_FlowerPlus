@@ -75,6 +75,8 @@ const TERMS_CHANGED = "Nội dung yêu cầu vừa thay đổi. Trang đã đư�
 const sharedCodes: NonNullable<ErrorMessages["codes"]> = {
   CUSTOM_CHOICE_UNAVAILABLE: CHOICE_GONE,
   CUSTOM_TERMS_CHANGED: TERMS_CHANGED,
+  CUSTOM_REQUEST_LIMIT:
+    "Bạn đang có 3 yêu cầu thiết kế riêng chờ xử lý. Hãy chờ cửa hàng phản hồi hoặc hủy bớt một yêu cầu trước khi gửi thêm.",
   ORDER_NOT_FOUND: "Không tìm thấy đơn hàng này.",
   ORDER_INVALID_STATE: "Đơn hàng đã thay đổi trạng thái. Hãy tải lại trước khi thao tác.",
   ACCOUNT_SUSPENDED: "Tài khoản của bạn đang bị tạm khóa đặt hàng nên chưa thể thực hiện thao tác này.",

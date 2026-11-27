@@ -72,6 +72,25 @@ export const CUSTOM_TRACK_STEPS: { status: CustomerOrderStatus; label: string }[
   { status: "COMPLETED", label: "Hoàn tất" },
 ];
 
+/** A standard order paid online (simulated gateway): payment comes before the shop's work. */
+export const ONLINE_TRACK_STEPS: { status: CustomerOrderStatus; label: string }[] = [
+  { status: "AWAITING_PAYMENT", label: "Chờ thanh toán" },
+  { status: "CONFIRMED", label: "Đã thanh toán" },
+  { status: "PREPARING", label: "Chuẩn bị" },
+  { status: "DELIVERING", label: "Đang giao" },
+  { status: "COMPLETED", label: "Hoàn tất" },
+];
+
+/** A custom order paid online: approval opens a 3-day payment window. */
+export const CUSTOM_ONLINE_TRACK_STEPS: { status: CustomerOrderStatus; label: string }[] = [
+  { status: "REQUESTED", label: "Yêu cầu" },
+  { status: "AWAITING_PAYMENT", label: "Chờ thanh toán" },
+  { status: "CONFIRMED", label: "Đã thanh toán" },
+  { status: "PREPARING", label: "Chuẩn bị" },
+  { status: "DELIVERING", label: "Đang giao" },
+  { status: "COMPLETED", label: "Hoàn tất" },
+];
+
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   COD: "Khi nhận hàng (COD)",
   ONLINE: "Trực tuyến (mô phỏng)",

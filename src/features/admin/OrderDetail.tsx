@@ -224,7 +224,10 @@ export default function OrderDetail({
 
     {askingCourier && order.needsCourier && <CourierDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setAskingCourier(false)} onSubmit={onAdvance} />}
 
-    {showFailDialog && <FailDeliveryDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setFailing(false)} onSubmit={onFailDelivery} />}
+    {showFailDialog && <FailDeliveryDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""}
+      paidOnline={order.paymentMethod === "ONLINE" && order.paymentStatus === "SUCCESS" && order.total > 0}
+      voucherCode={order.voucherCode}
+      onClose={() => setFailing(false)} onSubmit={onFailDelivery} />}
 
     {showRefundDialog && <RefundDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} amount={order.total} onClose={() => setRefunding(false)} onRefund={onRefund} />}
 
@@ -276,14 +279,37 @@ function FailedDeliveryBlock({ entry, order, viewerId, nameOf }: { entry: Histor
   </section>;
 }
 
+/**
+ * What a reason does to the customer, so staff see it before confirming (BR-PEN-07, BR-STATUS-06,
+ * BR-VOU-10; decision record 2026-11-28). The server applies the same rules.
+ */
+function failureConsequences(customerFault: boolean, paidOnline: boolean, voucherCode: string | null): string[] {
+  if (customerFault) {
+    return [
+      "Khách hàng bị cộng 6 điểm phạt.",
+      ...(paidOnline ? ["Không hoàn tiền đơn đã thanh toán trực tuyến."] : []),
+      ...(voucherCode ? [`Không trả lại lượt dùng mã ${voucherCode}.`] : []),
+    ];
+  }
+  return [
+    "Không cộng điểm phạt cho khách.",
+    ...(paidOnline ? ["Đơn được đưa vào danh sách Cần hoàn tiền; Quản trị viên ghi nhận hoàn toàn bộ (mô phỏng)."] : []),
+    ...(voucherCode ? [`Trả lại lượt dùng mã ${voucherCode} cho khách.`] : []),
+  ];
+}
+
 /** Delivering → Failed Delivery: one reason from the fixed list, plus an optional note. */
-function FailDeliveryDialog({ saving, error, onClose, onSubmit }: {
+function FailDeliveryDialog({ saving, error, paidOnline, voucherCode, onClose, onSubmit }: {
   saving: boolean;
   error: string;
+  /** Paid through the simulated gateway: the reason decides whether the money is refunded. */
+  paidOnline: boolean;
+  voucherCode: string | null;
   onClose: () => void;
   onSubmit: (reason: FailedDeliveryReason, note: string) => Promise<boolean>;
 }) {
   const [reason, setReason] = useState<FailedDeliveryReason | "">("");
+  const chosen = FAILED_DELIVERY_REASONS.find((option) => option.value === reason);
   const [note, setNote] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
@@ -310,9 +336,15 @@ function FailDeliveryDialog({ saving, error, onClose, onSubmit }: {
         {FAILED_DELIVERY_REASONS.map((option) => <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-neutral-border px-3 text-sm has-[:checked]:border-red-300 has-[:checked]:bg-red-50/60">
           <input type="radio" name="reason" value={option.value} checked={reason === option.value} onChange={() => setReason(option.value)} />
           <span className="flex-1">{option.label}</span>
-          <span className="text-xs text-text-muted">{option.customerFault ? "lỗi khách" : "lỗi cửa hàng"}</span>
+          <span className={`text-xs font-semibold ${option.customerFault ? "text-red-700" : "text-text-muted"}`}>{option.customerFault ? "Lỗi khách: +6 điểm" : "Lỗi cửa hàng/vận chuyển: không phạt"}</span>
         </label>)}
       </fieldset>
+      {chosen && <div role="status" className={`rounded-lg px-4 py-3 text-sm ${chosen.customerFault ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-900"}`}>
+        <p className="font-semibold">Khi xác nhận lý do này:</p>
+        <ul className="mt-1 list-disc pl-5">
+          {failureConsequences(chosen.customerFault, paidOnline, voucherCode).map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      </div>}
       <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Ghi chú (không bắt buộc)
         <textarea rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ví dụ: gọi 3 lần không nghe máy" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
       </label>

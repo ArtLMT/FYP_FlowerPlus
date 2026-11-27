@@ -12,7 +12,9 @@ import DetailHeader from "@/features/account/components/DetailHeader";
 import {
   CUSTOMER_STATUS_LABELS,
   CUSTOMER_STATUS_STYLES,
+  CUSTOM_ONLINE_TRACK_STEPS,
   CUSTOM_TRACK_STEPS,
+  ONLINE_TRACK_STEPS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   TRACK_STEPS,
@@ -138,7 +140,8 @@ function OrderDetail({
             Đơn hàng đã bị hủy{cancelled?.note ? `: ${cancelled.note}` : "."}
           </div>
         ) : (
-          <Tracker status={order.status} custom={order.type === "CUSTOM"} />
+          <Tracker status={order.status} custom={order.type === "CUSTOM"}
+            online={order.paymentMethod === "ONLINE" && order.total > 0} />
         )}
 
         {/* GHN's own progress, once the parcel is with them. Silent before that. */}
@@ -361,9 +364,14 @@ function CancelOrderDialog({
   );
 }
 
-/** The four COD steps; every step up to the current status is filled. */
-function Tracker({ status, custom }: { status: CustomerOrder["status"]; custom: boolean }) {
-  const steps = custom ? CUSTOM_TRACK_STEPS : TRACK_STEPS;
+/**
+ * The order's steps; every step up to the current status is filled. An online order with something
+ * to pay shows the payment steps; a zero-total online order runs as COD (P6) and uses the COD steps.
+ */
+function Tracker({ status, custom, online }: { status: CustomerOrder["status"]; custom: boolean; online: boolean }) {
+  const steps = custom
+    ? (online ? CUSTOM_ONLINE_TRACK_STEPS : CUSTOM_TRACK_STEPS)
+    : (online ? ONLINE_TRACK_STEPS : TRACK_STEPS);
   const shown = custom && status === "CHANGES_PROPOSED" ? "REQUESTED" : status;
   const current = steps.findIndex((step) => step.status === shown);
   if (current < 0) return null;
