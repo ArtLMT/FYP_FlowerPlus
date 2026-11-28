@@ -1,14 +1,13 @@
 import { api, withQuery, type ErrorMessages } from "@/lib/api";
 
 /**
- * GHN (Giao Hàng Nhanh) through the backend: the province → district → ward lists for the address
- * form, and a shipping-fee estimate for the whole Cart to one saved address. The GHN token stays on
- * the server.
+ * GHN (Giao Hàng Nhanh) through the backend: the province → ward lists (GHN's two-level model) for
+ * the address form, and a shipping-fee estimate for the whole Cart to one saved address. The GHN
+ * token stays on the server.
  */
 
 export interface Province { id: number; name: string }
-export interface District { id: number; name: string }
-export interface Ward { code: string; name: string }
+export interface Ward { id: number; name: string }
 
 export interface ShippingFeeQuote {
   /** Whole VND, GHN's current price; checkout charges the fee current at that moment. */
@@ -32,11 +31,8 @@ const quoteErrors: ErrorMessages = {
 
 export const getProvinces = () => api<Province[]>("/api/shipping/provinces", { errors: listErrors });
 
-export const getDistricts = (provinceId: number) =>
-  api<District[]>(withQuery("/api/shipping/districts", { provinceId }), { errors: listErrors });
-
-export const getWards = (districtId: number) =>
-  api<Ward[]>(withQuery("/api/shipping/wards", { districtId }), { errors: listErrors });
+export const getWards = (provinceId: number) =>
+  api<Ward[]>(withQuery("/api/shipping/wards", { provinceId }), { errors: listErrors });
 
 export const quoteShippingFee = (addressId: string) =>
   api<ShippingFeeQuote>("/api/shipping/fee-quote", {

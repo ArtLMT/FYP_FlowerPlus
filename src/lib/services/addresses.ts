@@ -15,16 +15,17 @@ export interface AccountAddress {
   id: string;
   receiverName: string;
   phone: string;
-  /** The whole printable address (street, ward, district, province). */
+  /** The whole printable address (street, ward, province). */
   address: string;
   isDefault: boolean;
-  /** House number and street only. This and the GHN area are null on addresses saved before GHN areas. */
+  /**
+   * House number and street only. This and the GHN area (two-level model) are null on addresses
+   * saved before GHN areas or under the old district model, until the customer picks province and ward.
+   */
   street: string | null;
   provinceId: number | null;
   provinceName: string | null;
-  districtId: number | null;
-  districtName: string | null;
-  wardCode: string | null;
+  wardId: number | null;
   wardName: string | null;
 }
 
@@ -35,12 +36,11 @@ export interface AddressInput {
   address: string;
   isDefault: boolean;
   provinceId: number | null;
-  districtId: number | null;
-  wardCode: string | null;
+  wardId: number | null;
 }
 
 /** Whether GHN can quote shipping to this address. */
-export const hasDeliveryArea = (address: AccountAddress) => address.districtId !== null && address.wardCode !== null;
+export const hasDeliveryArea = (address: AccountAddress) => address.provinceId !== null && address.wardId !== null;
 
 export interface AdminAddress extends AccountAddress {
   createdAt: string;
@@ -54,8 +54,7 @@ const FIELD_LABELS: Record<string, string> = {
   phone: "Số điện thoại",
   address: "Số nhà, tên đường",
   provinceId: "Tỉnh/Thành phố",
-  districtId: "Quận/Huyện",
-  wardCode: "Phường/Xã",
+  wardId: "Phường/Xã",
 };
 
 /** BR-ADDR-10: the backend accepts only a 10-digit Vietnamese number starting with 0. */

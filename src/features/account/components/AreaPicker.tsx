@@ -1,14 +1,15 @@
 "use client";
 
 import { useResource } from "@/lib/hooks/use-resource";
-import { getDistricts, getProvinces, getWards } from "@/lib/services/shipping";
+import { getProvinces, getWards } from "@/lib/services/shipping";
 import type { AreaChoice } from "@/features/account/hooks/use-address-book";
 
 const SELECT_CLASS = "rounded-lg border bg-white p-3 font-normal outline-none focus:border-primary disabled:bg-neutral-raised";
 
 /**
- * Province → district → ward dropdowns from GHN's address system (through the backend). Each list
- * loads once its parent is chosen; changing a parent clears the choices below it.
+ * Province → ward dropdowns from GHN's two-level address system (after the 01/07/2025 merger, no
+ * district), through the backend. The ward list loads once a province is chosen; changing the
+ * province clears the ward.
  */
 export default function AreaPicker({
   value,
@@ -22,15 +23,11 @@ export default function AreaPicker({
   onChange: (next: AreaChoice) => void;
 }) {
   const provinces = useResource(getProvinces, "ghn-provinces");
-  const districts = useResource(
-    () => getDistricts(value.provinceId as number),
-    value.provinceId === null ? null : `ghn-districts-${value.provinceId}`,
-  );
   const wards = useResource(
-    () => getWards(value.districtId as number),
-    value.districtId === null ? null : `ghn-wards-${value.districtId}`,
+    () => getWards(value.provinceId as number),
+    value.provinceId === null ? null : `ghn-wards-${value.provinceId}`,
   );
-  const loadError = provinces.error ?? districts.error ?? wards.error;
+  const loadError = provinces.error ?? wards.error;
 
   return (
     <div className="flex flex-col gap-3">
@@ -42,27 +39,17 @@ export default function AreaPicker({
         loading={provinces.loading}
         disabled={disabled}
         messages={messages.provinceId}
-        onChange={(next) => onChange({ provinceId: next === "" ? null : Number(next), districtId: null, wardCode: null })}
+        onChange={(next) => onChange({ provinceId: next === "" ? null : Number(next), wardId: null })}
       />
       <AreaSelect
-        name="districtId"
-        label="Quận/Huyện"
-        value={value.districtId === null ? "" : String(value.districtId)}
-        options={(value.provinceId === null ? [] : districts.data ?? []).map((d) => ({ value: String(d.id), label: d.name }))}
-        loading={districts.loading}
-        disabled={disabled || value.provinceId === null}
-        messages={messages.districtId}
-        onChange={(next) => onChange({ ...value, districtId: next === "" ? null : Number(next), wardCode: null })}
-      />
-      <AreaSelect
-        name="wardCode"
+        name="wardId"
         label="Phường/Xã"
-        value={value.wardCode ?? ""}
-        options={(value.districtId === null ? [] : wards.data ?? []).map((w) => ({ value: w.code, label: w.name }))}
+        value={value.wardId === null ? "" : String(value.wardId)}
+        options={(value.provinceId === null ? [] : wards.data ?? []).map((w) => ({ value: String(w.id), label: w.name }))}
         loading={wards.loading}
-        disabled={disabled || value.districtId === null}
-        messages={messages.wardCode}
-        onChange={(next) => onChange({ ...value, wardCode: next === "" ? null : next })}
+        disabled={disabled || value.provinceId === null}
+        messages={messages.wardId}
+        onChange={(next) => onChange({ ...value, wardId: next === "" ? null : Number(next) })}
       />
       {loadError && (
         <p role="alert" className="text-sm font-normal text-red-700">
@@ -70,7 +57,7 @@ export default function AreaPicker({
           <button
             type="button"
             className="font-semibold underline"
-            onClick={() => { provinces.reload(); districts.reload(); wards.reload(); }}
+            onClick={() => { provinces.reload(); wards.reload(); }}
           >
             Thử lại
           </button>

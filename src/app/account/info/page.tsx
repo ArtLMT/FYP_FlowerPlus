@@ -217,8 +217,8 @@ export default function AccountInfoPage() {
             <AddressField name="receiverName" label="Tên người nhận" value={book.form.receiverName} messages={book.fieldErrors.receiverName} onChange={(value) => book.updateField("receiverName", value)} />
             <AddressField name="phone" label="Số điện thoại" hint={PHONE_HINT} value={book.form.phone} messages={book.fieldErrors.phone} onChange={(value) => book.updateField("phone", value)} />
             <AreaPicker
-              value={{ provinceId: book.form.provinceId, districtId: book.form.districtId, wardCode: book.form.wardCode }}
-              messages={{ provinceId: book.fieldErrors.provinceId, districtId: book.fieldErrors.districtId, wardCode: book.fieldErrors.wardCode }}
+              value={{ provinceId: book.form.provinceId, wardId: book.form.wardId }}
+              messages={{ provinceId: book.fieldErrors.provinceId, wardId: book.fieldErrors.wardId }}
               disabled={book.busy}
               onChange={book.updateArea}
             />

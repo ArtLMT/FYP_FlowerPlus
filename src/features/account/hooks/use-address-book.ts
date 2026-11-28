@@ -14,16 +14,15 @@ import {
 import { useToast } from "@/components/ui/ToastProvider";
 
 const EMPTY_FORM: AddressInput = {
-  receiverName: "", phone: "", address: "", isDefault: false, provinceId: null, districtId: null, wardCode: null,
+  receiverName: "", phone: "", address: "", isDefault: false, provinceId: null, wardId: null,
 };
 
-/** The area part of the form; choosing a province or district clears what was below it. */
-export type AreaChoice = Pick<AddressInput, "provinceId" | "districtId" | "wardCode">;
+/** The area part of the form; choosing a province clears the ward. */
+export type AreaChoice = Pick<AddressInput, "provinceId" | "wardId">;
 
 const AREA_REQUIRED: Record<keyof AreaChoice, string> = {
   provinceId: "Tỉnh/Thành phố là bắt buộc.",
-  districtId: "Quận/Huyện là bắt buộc.",
-  wardCode: "Phường/Xã là bắt buộc.",
+  wardId: "Phường/Xã là bắt buộc.",
 };
 
 export type AddressListState = "loading" | "error" | "empty" | "ready";
@@ -65,8 +64,8 @@ export function useAddressBook(accountPhone: string | null = null) {
     if (!formOpen) openForm(null, { ...EMPTY_FORM, phone: accountPhone ?? "" });
   }
 
-  // An address saved before GHN areas has no street: its old text is offered as the street line,
-  // and the customer picks the area.
+  // An address without an area (saved before GHN areas, or under the old district model) has no
+  // street: its old text is offered as the street line, and the customer picks province and ward.
   function openEdit(saved: AccountAddress) {
     openForm(saved.id, {
       receiverName: saved.receiverName,
@@ -74,8 +73,7 @@ export function useAddressBook(accountPhone: string | null = null) {
       address: saved.street ?? saved.address,
       isDefault: saved.isDefault,
       provinceId: saved.provinceId,
-      districtId: saved.districtId,
-      wardCode: saved.wardCode,
+      wardId: saved.wardId,
     });
   }
 
@@ -91,7 +89,7 @@ export function useAddressBook(accountPhone: string | null = null) {
 
   function updateArea(area: AreaChoice) {
     setForm((current) => ({ ...current, ...area }));
-    setFieldErrors((current) => ({ ...current, provinceId: [], districtId: [], wardCode: [] }));
+    setFieldErrors((current) => ({ ...current, provinceId: [], wardId: [] }));
     setFormError("");
   }
 
