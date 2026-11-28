@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/api/:path*", destination: `${backend}/api/:path*` },
       { source: "/media/:path*", destination: `${backend}/media/:path*` },
+      // Google login through the public domain: start and callback must reach Spring on the same host,
+      // so its session and auth cookies land on the frontend's domain.
+      { source: "/oauth2/:path*", destination: `${backend}/oauth2/:path*` },
+      { source: "/login/oauth2/:path*", destination: `${backend}/login/oauth2/:path*` },
     ];
   },
   images: {
