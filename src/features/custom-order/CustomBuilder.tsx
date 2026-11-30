@@ -81,7 +81,7 @@ export default function CustomBuilder() {
 
   const pickerActions = { quantities: b.quantities, picks: b.picks, refresh: b.materialsRefresh, onSet: b.onSet, onChange: b.onChange, onSettle: b.onSettle };
 
-  return <form onSubmit={b.askToConfirm} onKeyDown={keepFormOpen} className="mt-6 grid items-start gap-5 pb-24 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10">
+  return <form onSubmit={b.askToConfirm} onKeyDown={keepFormOpen} className="mt-6 grid items-start gap-5 pb-[calc(env(safe-area-inset-bottom)+9rem)] lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-10">
     {b.suspended && <p role="status" className="m-0 rounded-xl border-[1.5px] border-amber-300 bg-amber-50 p-4 font-sans text-body text-amber-950 lg:col-span-2">
       Tài khoản của bạn đang bị tạm khóa đặt hàng. Bạn vẫn có thể xem các lựa chọn và giá, nhưng chưa thể gửi yêu cầu.
     </p>}
@@ -124,7 +124,7 @@ export default function CustomBuilder() {
         <p className="m-0 mt-5 font-sans text-body-sm font-bold text-text-primary">Thời gian mong muốn (không bắt buộc)</p>
         <p className={`${HELP} mb-2`}>Cửa hàng sẽ cố gắng đáp ứng, đây không phải cam kết giao đúng giờ.</p>
         <div className="flex flex-col gap-2.5 sm:flex-row">
-          <input type="date" aria-label="Ngày mong muốn" value={b.date} min={b.today} aria-invalid={!b.dateValid} onChange={(event) => { b.setDate(event.target.value); b.setSlot(""); }} className={FIELD} />
+          <input type="date" aria-label="Ngày mong muốn" value={b.date} min={b.today} aria-invalid={!b.dateValid} onChange={(event) => { b.setDate(event.target.value); b.setSlot(""); }} className={`${FIELD} min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left`} />
           {b.date && b.slots.length > 0 && <select aria-label="Khung giờ mong muốn" value={b.slot} onChange={(event) => b.setSlot(event.target.value as typeof b.slot)} className={FIELD}>
             <option value="">Không chọn khung giờ</option>
             {b.slots.map((option) => <option key={option.slot} value={option.slot}>{option.label}</option>)}
@@ -146,6 +146,7 @@ export default function CustomBuilder() {
       missing={b.missing}
       submitting={b.submitting}
       canSubmit={b.canSubmit}
+      onRetryFee={b.retryFee}
       onSet={b.onSet}
       onChange={b.onChange}
       onSettle={b.onSettle}
@@ -160,11 +161,10 @@ export default function CustomBuilder() {
       fee={b.type.labourFee}
       shippingEstimate={b.shippingEstimate}
       estimate={b.estimate}
+      priceChange={b.priceChange}
       address={`${b.address.receiverName} · ${b.address.address}`}
       date={b.date}
       slot={b.slot}
-      paymentMethod={b.paymentMethod}
-      onPaymentMethodChange={b.setPaymentMethod}
       submitting={b.submitting}
       onClose={b.closeConfirm}
       onSend={() => void b.send()}

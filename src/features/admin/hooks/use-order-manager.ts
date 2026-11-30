@@ -9,8 +9,10 @@ import {
   listManagementOrders,
   listRefundsDue,
   refundManagementOrder,
-  type CourierInput,
+  storeCancelManagementOrder,
+  type AdvanceInput,
   type FailedDeliveryReason,
+  type FaultEvidence,
   type ManagementOrder,
   type OrderStatus,
   type OrderType,
@@ -135,10 +137,16 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
     feedback,
     // The status on screen goes with each action, so a second click or another staff member's change
     // is refused instead of moving the Order twice (BR-STATUS-12); mutate() then reloads it.
-    advance: (courier?: CourierInput) => {
+    advance: (input?: AdvanceInput) => {
       const shown = order;
       return shown
-        ? mutate(() => advanceManagementOrder(shown.id, shown.status, courier), "Đã chuyển đơn hàng sang bước tiếp theo.")
+        ? mutate(() => advanceManagementOrder(shown.id, shown.status, input), "Đã chuyển đơn hàng sang bước tiếp theo.")
+        : Promise.resolve(false);
+    },
+    storeCancel: (reason: string) => {
+      const shown = order;
+      return shown
+        ? mutate(() => storeCancelManagementOrder(shown.id, reason, shown.status), "Đã hủy đơn do cửa hàng không thể hoàn thành.")
         : Promise.resolve(false);
     },
     cancel: (note: string, requestedByCustomer: boolean) => {
@@ -147,16 +155,16 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
         ? mutate(() => cancelManagementOrder(shown.id, note, shown.status, requestedByCustomer), "Đã hủy đơn hàng.")
         : Promise.resolve(false);
     },
-    failDelivery: (reason: FailedDeliveryReason, note: string) => {
+    failDelivery: (reason: FailedDeliveryReason, note: string, evidence?: FaultEvidence) => {
       const shown = order;
       return shown
-        ? mutate(() => failManagementDelivery(shown.id, reason, note, shown.status), "Đã ghi nhận giao hàng không thành công.")
+        ? mutate(() => failManagementDelivery(shown.id, reason, note, shown.status, evidence), "Đã ghi nhận giao hàng không thành công.")
         : Promise.resolve(false);
     },
     refund: (note: string) => {
       const shown = order;
       return shown
-        ? mutate(() => refundManagementOrder(shown.id, shown.status, note), "Đã ghi nhận hoàn tiền (mô phỏng).")
+        ? mutate(() => refundManagementOrder(shown.id, shown.status, note), "Đã ghi nhận hoàn tiền.")
         : Promise.resolve(false);
     },
     propose: (basedOnTermsNo: number, input: ProposalInput) => {
@@ -165,10 +173,10 @@ export function useOrderManager({ selectedId, onSelect, initialFilter, onStockCh
         ? mutate(() => proposeChanges(shown.id, shown.status, basedOnTermsNo, input), "Đã gửi đề xuất cho khách hàng.")
         : Promise.resolve(false);
     },
-    approve: (termsNo: number) => {
+    approve: (termsNo: number, buyerConfirmationNote: string) => {
       const shown = order;
       return shown
-        ? mutate(() => approveCustomOrder(shown.id, shown.status, termsNo), "Đã duyệt đơn thiết kế riêng.")
+        ? mutate(() => approveCustomOrder(shown.id, shown.status, termsNo, buyerConfirmationNote), "Đã duyệt đơn thiết kế riêng.")
         : Promise.resolve(false);
     },
     hasPrevious: currentPage > 0,

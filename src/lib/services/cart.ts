@@ -45,7 +45,7 @@ export interface Cart {
   /** Sent back as `cartVersion` at checkout. */
   version: number;
   lines: CartLine[];
-  /** Total quantity across all lines — the header badge. */
+  /** Number of distinct products (lines), not their summed quantity — the header badge. */
   itemCount: number;
   /** At current list prices. */
   subtotal: number;
@@ -71,7 +71,7 @@ function toCart(response: CartResponse): Cart {
   return {
     version: response.version,
     lines,
-    itemCount: lines.reduce((sum, line) => sum + line.quantity, 0),
+    itemCount: lines.length,
     subtotal: lines.reduce((sum, line) => sum + line.lineTotal, 0),
     hasProblems: lines.some((line) => line.problem !== null),
   };

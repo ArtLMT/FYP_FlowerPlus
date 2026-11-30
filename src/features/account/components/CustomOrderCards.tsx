@@ -124,7 +124,7 @@ function AcceptSummary({ order, terms }: { order: CustomerOrder; terms: CustomOr
     <dd className="m-0 mt-1 border-t border-neutral-border pt-2 text-right font-serif text-[20px] font-semibold text-primary-deep">{formatVND(price + fee)}</dd>
     <dt className="col-span-2 mt-2 text-body-sm text-text-muted">
       {online
-        ? "Thanh toán trực tuyến (mô phỏng): sau khi cửa hàng duyệt, bạn có 3 ngày để thanh toán; quá hạn đơn tự hủy, không cộng điểm phạt."
+        ? "Thanh toán trực tuyến: sau khi cửa hàng duyệt, bạn có 3 ngày để thanh toán; quá hạn đơn tự hủy, không cộng điểm phạt."
         : "Thanh toán khi nhận hàng (COD): người nhận trả đủ tổng tiền cho người giao hàng."}
       {" "}Chấp nhận là đồng ý với thiết kế và giá này; cửa hàng sẽ duyệt đơn sau đó.
     </dt>

@@ -50,7 +50,6 @@ export default async function HomePage() {
       <SaleSection />
       <ProductsGrid products={products} occasions={chips} initialOccasionId={occasion?.category.id ?? null} />
       <CustomOrderBanner />
-      <div className="h-6 md:h-8" aria-hidden="true" />
     </main>
   );
 }

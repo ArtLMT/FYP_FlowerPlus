@@ -1,4 +1,4 @@
-import { api, groupFieldErrors, path, withQuery, type ErrorMessages, type Page } from "@/lib/api";
+import { api, groupFieldErrors, path, withQuery, type ApiError, type ErrorMessages, type Page } from "@/lib/api";
 import type { MaterialType, MaterialUnit } from "@/lib/services/materials";
 import type { PublicProductType } from "@/lib/services/products";
 import { voucherRefusalMessage } from "@/lib/services/vouchers";
@@ -33,6 +33,8 @@ export type PaymentMethod = "COD" | "ONLINE";
 export interface OnlinePayment {
   dueAt: string | null;
   refundDue: boolean;
+  /** What the simulated gateway received (`payment.amount`), the amount a refund returns. Staff screens only. */
+  paidAmount?: number | null;
 }
 
 export type TermsState = "REQUESTED" | "PENDING" | "ACCEPTED" | "DECLINED" | "REPLACED";
@@ -220,6 +222,16 @@ export interface PlaceOrderInput {
   voucherCode?: string;
   /** Left out means COD. */
   paymentMethod?: PaymentMethod;
+  /** A gift the buyer pays for: the recipient pays nothing, so COD is refused when an amount is due. Left out means false. */
+  gift?: boolean;
+}
+
+/** A gift sent as COD with an amount due gets its own wording; anything else keeps the shared one. */
+function placeOrderValidationMessage(error: ApiError): string {
+  if (error.details.fields?.some((field) => field.rule === "GiftNeedsOnline")) {
+    return "Đơn gửi tặng cần thanh toán trực tuyến vì người nhận không trả tiền. Hãy chọn thanh toán trực tuyến hoặc bỏ chọn gửi tặng.";
+  }
+  return "Một số thông tin chưa hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.";
 }
 
 /**
@@ -230,7 +242,7 @@ export const placeOrder = (input: PlaceOrderInput) =>
     method: "POST",
     body: input,
     // Everything else uses the shared wording; a voucher refusal says why (PROM-BUG-03).
-    errors: { codes: { VOUCHER_NOT_APPLICABLE: voucherRefusalMessage } },
+    errors: { codes: { VOUCHER_NOT_APPLICABLE: voucherRefusalMessage, VALIDATION_FAILED: placeOrderValidationMessage } },
   });
 
 /** Backend contract used by the Admin Order table; this file intentionally contains no UI. */
@@ -255,7 +267,8 @@ export type FailedDeliveryReason =
   | "CUSTOMER_UNREACHABLE"
   | "WRONG_ADDRESS"
   | "COURIER_PROBLEM"
-  | "DAMAGED_IN_TRANSIT";
+  | "DAMAGED_IN_TRANSIT"
+  | "SHOP_FAULT";
 
 export interface ManagementOrder extends ManagementOrderSummary {
   customerId: string;
@@ -276,17 +289,24 @@ export interface ManagementOrder extends ManagementOrderSummary {
   paidAt: string | null;
   /** Null for COD. */
   online: OnlinePayment | null;
-  /** The courier carrying COD cash, as typed at Delivering (BR-PAY-13). */
+  /** Tracking code and carrier staff typed at the handover; for COD the carrier owes the shop the cash (BR-PAY-13). */
   courierReference: string | null;
   courierName: string | null;
-  /** The next step is a COD delivery with something to collect: the courier is required. */
+  /** The next step is the handover: every order needs the tracking code and carrier typed (no GHN booking since 30 Nov 2026). */
   needsCourier: boolean;
   /** Completed COD with something to collect: the shop can record cash received. */
   /**
-   * hasArea: the handover books GHN, which becomes the courier, so no courier is typed.
-   * The rest is null until the shipment is booked at Delivering; fee is what GHN charges the shop.
+   * hasArea: the address has a GHN area (used for the checkout fee only; the handover never books GHN).
+   * The rest is set only on orders booked with GHN before 30 Nov 2026; fee is what GHN charges the shop.
    */
-  ghn: { hasArea: boolean; orderCode: string | null; fee: number | null; expectedDeliveryAt: string | null };
+  ghn: { hasArea: boolean; orderCode: string | null; fee: number | null; expectedDeliveryAt: string | null; status?: string | null };
+  /** "Hủy do cửa hàng không thể hoàn thành" is available: Preparing or Ready, no GHN shipment. */
+  canStoreCancel?: boolean;
+  /** Start Preparing is next and the buyer has not confirmed by phone yet (a custom order confirms at approval). */
+  needsBuyerConfirmation?: boolean;
+  /** When the buyer's confirmation was recorded; null on older orders or before it. */
+  buyerConfirmedAt?: string | null;
+  buyerConfirmedBy?: string | null;
   history: {
     oldStatus: OrderStatus | null;
     newStatus: OrderStatus;
@@ -311,12 +331,30 @@ const managementErrors: ErrorMessages = {
     field === "note" ? "Vui lòng nhập ghi chú hủy đơn."
       : field === "courierReference" ? "Vui lòng nhập mã đơn vị giao hàng (tối đa 50 ký tự)."
         : field === "courierName" ? "Vui lòng nhập tên người/đơn vị giao hàng (tối đa 100 ký tự)."
-          : "Thông tin chưa hợp lệ."),
+          : field === "buyerConfirmed" ? "Cần gọi người đặt và ghi nhận người đặt đã xác nhận trước khi chuẩn bị."
+            : field === "ghnReconciled" ? "Kết quả GHN chưa phải đã giao. Hãy đối chiếu với GHN trước khi hoàn tất."
+              : field === "buyerContact" ? "Vui lòng ghi diễn biến liên hệ với người đặt."
+                : field === "basis" ? "Vui lòng ghi căn cứ kết luận lỗi do khách."
+                  : field === "reason" ? "Vui lòng nhập lý do (tối đa 1000 ký tự)."
+                    : "Thông tin chưa hợp lệ."),
 };
 
 export interface CourierInput {
   courierReference: string;
   courierName: string;
+}
+
+/** Everything a step may need: the courier (COD to Delivering), the buyer's confirmation (Start Preparing), the GHN check (Completed). */
+export type AdvanceInput = Partial<CourierInput> & {
+  buyerConfirmed?: boolean;
+  buyerConfirmationNote?: string;
+  ghnReconciled?: boolean;
+};
+
+/** A customer-fault failed delivery needs both (plan 29 Nov §3). */
+export interface FaultEvidence {
+  buyerContact: string;
+  basis: string;
 }
 
 export function listManagementOrders(query: {
@@ -404,19 +442,28 @@ export function getBuyerContact(id: string) {
  * `expectedStatus` is the status on the staff member's screen; if the Order has moved since, the
  * server refuses with ORDER_INVALID_STATE instead of moving it again (BR-STATUS-12).
  */
-export function advanceManagementOrder(id: string, expectedStatus: OrderStatus, courier?: CourierInput) {
+export function advanceManagementOrder(id: string, expectedStatus: OrderStatus, input?: AdvanceInput) {
   return api<ManagementOrder>(path`/api/manage/orders/${id}/advance`, {
     method: "POST",
-    body: { expectedStatus, ...courier },
+    body: { expectedStatus, ...input },
     errors: managementErrors,
   });
 }
 
-/** Delivering → Failed Delivery, final (BR-STATUS-10). The note is optional detail. */
-export function failManagementDelivery(id: string, reason: FailedDeliveryReason, note: string, expectedStatus: OrderStatus) {
+/** Delivering → Failed Delivery, final (BR-STATUS-10). The note is optional detail; `evidence` only for a customer fault. */
+export function failManagementDelivery(id: string, reason: FailedDeliveryReason, note: string, expectedStatus: OrderStatus, evidence?: FaultEvidence) {
   return api<ManagementOrder>(path`/api/manage/orders/${id}/failed-delivery`, {
     method: "POST",
-    body: { reason, note: note || null, expectedStatus },
+    body: { reason, note: note || null, expectedStatus, ...evidence },
+    errors: managementErrors,
+  });
+}
+
+/** "Hủy do cửa hàng không thể hoàn thành": Preparing or Ready before handover; the reason is required. */
+export function storeCancelManagementOrder(id: string, reason: string, expectedStatus: OrderStatus) {
+  return api<ManagementOrder>(path`/api/manage/orders/${id}/store-cancel`, {
+    method: "POST",
+    body: { reason, expectedStatus },
     errors: managementErrors,
   });
 }

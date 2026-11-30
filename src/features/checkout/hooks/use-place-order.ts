@@ -20,6 +20,8 @@ export function usePlaceOrder() {
   const [selection] = useState(readSelection);
   const addresses = useResource(getAddresses, selection ? "addresses" : null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
+  /** "Gửi tặng — tôi thanh toán, người nhận không trả tiền": forces ONLINE; unticking lets COD be chosen again. */
+  const [gift, setGiftState] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [priceChanged, setPriceChanged] = useState<{ currentSubtotal: number; voucherDiscount: number; shippingFee: number; payableTotal: number } | null>(null);
@@ -53,18 +55,22 @@ export function usePlaceOrder() {
   const addressHasArea = address !== null && hasDeliveryArea(address);
   // Re-quoted when the address or the Cart changes. Checkout charges GHN's fee at the moment of ordering;
   // if it moved since this quote, the server answers CHECKOUT_PRICE_CHANGED with the new breakdown.
-  const feeQuote = useResource(
-    () => quoteShippingFee(address!.id),
-    addressHasArea && cartVersion !== undefined ? `shipping-fee-${address!.id}-${cartVersion}` : null,
-  );
+  const feeKey = addressHasArea && cartVersion !== undefined ? `shipping-fee-${address!.id}-${cartVersion}` : null;
+  const feeQuote = useResource(() => quoteShippingFee(address!.id), feeKey);
+  // A retry in flight reads as loading, not as the old failure. "ready" names the address and Cart version it
+  // was quoted for, so a quote for another address or Cart is never placed (plan 29 Nov, section 1).
   const shippingEstimate = address === null ? { state: "loading" as const }
     : !addressHasArea ? { state: "no-area" as const }
-      : feeQuote.error ? { state: "error" as const, message: feeQuote.error.message }
-        : feeQuote.loading || !feeQuote.data ? { state: "loading" as const }
-          : { state: "ready" as const, fee: feeQuote.data.shippingFee };
+      : feeQuote.loading ? { state: "loading" as const }
+        : feeQuote.error ? { state: "error" as const, message: feeQuote.error.message }
+          : !feeQuote.data ? { state: "loading" as const }
+            : { state: "ready" as const, fee: feeQuote.data.shippingFee, quotedFor: feeKey };
+  // Only a ready fee (0 included) for the address and Cart on screen gives a final total to place.
+  const feeReady = shippingEstimate.state === "ready" && shippingEstimate.quotedFor === feeKey;
+  const canPlace = !placing && !!cart && address !== null && feeReady;
 
   async function submit() {
-    if (!selection || !cart) return;
+    if (!selection || !cart || !canPlace) return;
     setPlacing(true);
     setPlaceError(null);
     setPriceChanged(null);
@@ -86,6 +92,7 @@ export function usePlaceOrder() {
         expectedTotal: (quote?.payableTotal ?? cart.subtotal) + shippingFeeFor(shippingEstimate),
         voucherCode: voucherCode ?? undefined,
         paymentMethod,
+        gift,
       });
       savePlacedOrder(order);
       // A zero payable total comes back as Awaiting Confirmation: no payment step, like COD.
@@ -105,6 +112,9 @@ export function usePlaceOrder() {
         if (voucherCode) {
           await previewVoucher(voucherCode).then(setVoucherQuote, () => setVoucherQuote(null));
         }
+        // The fee may have moved while the Cart version stayed the same: ask GHN again so the next
+        // confirm sends the fee the page then shows, not the old quote.
+        feeQuote.reload();
       }
       if (!error.isNetworkError) await refresh();
       setPlacing(false);
@@ -119,21 +129,32 @@ export function usePlaceOrder() {
     needsNewSelection: !selectionValid || addressMissing,
     paymentMethod,
     setPaymentMethod,
+    gift,
+    setGift: (next: boolean) => {
+      setGiftState(next);
+      if (next) setPaymentMethod("ONLINE");
+    },
     placing,
     error: placeError ?? addresses.error?.message ?? null,
     priceChanged,
     voucherCode,
     voucherQuote,
     droppedVoucher,
-    /** GHN's fee for the chosen address, charged at checkout (0 for an address without a GHN area). */
+    /** GHN's fee for the chosen address, charged at checkout. */
     shippingEstimate,
-    /** Products after voucher, plus the shipping fee once it is known. */
-    payableTotal: (voucherQuote?.payableTotal ?? cart?.subtotal ?? 0) + shippingFeeFor(shippingEstimate),
+    /** Asks GHN again after a failed quote; items, note, payment method, gift flag and address stay as they are. */
+    retryFee: feeQuote.reload,
+    /** Products after voucher, before the shipping fee. */
+    productsTotal: voucherQuote?.payableTotal ?? cart?.subtotal ?? 0,
+    /** Products after voucher plus the shipping fee; null until the fee is ready, so no total reads as final without it. */
+    payableTotal: feeReady ? (voucherQuote?.payableTotal ?? cart?.subtotal ?? 0) + shippingFeeFor(shippingEstimate) : null,
+    /** The fee is ready for this address and Cart, and nothing is being placed. */
+    canPlace,
     submit,
   };
 }
 
-/** The fee the server will add: GHN's quote, or 0 when the address has no GHN area. */
+/** GHN's quote once ready; callers check readiness first, so the 0 never reaches a placed total. */
 function shippingFeeFor(estimate: { state: string; fee?: number }): number {
   return estimate.state === "ready" ? (estimate.fee ?? 0) : 0;
 }

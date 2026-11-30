@@ -104,6 +104,7 @@ function SalesSnapshot({ onOpenFinance }: { onOpenFinance: () => void }) {
           <ChangeNote now={t.profit} before={before?.profit} days={SALES_DAYS} upIsGood />
         </div>
       </div>
+      <p className="text-xs text-text-muted">Chỉ tính đơn đã hoàn thành; nguyên liệu của đơn hủy sau chuẩn bị hoặc giao thất bại không được trừ. Không phải lợi nhuận thực.</p>
       <div className="h-24 w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={sales.data?.current.byDay} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>

@@ -1,30 +1,26 @@
 import Link from "next/link";
-/**
- * CustomOrderBanner.
- * Mobile: full-bleed surface strip (no side padding, square corners).
- * Desktop: the same surface becomes an inset, rounded card inside the 1240px
- *          container (md:px-10 adds the gutter, md:rounded-3xl rounds it).
- *
- * Note: this hand-rolls its width wrapper instead of <Container>, because it
- * needs NO padding on mobile — and overriding Container's px-5 with px-0 is the
- * kind of Tailwind class conflict that's unreliable. Clearer to be explicit.
- */
+import ProductImage from "@/components/ui/ProductImage";
+import { BANNER_IMAGES } from "@/features/home/promotions";
 export default function CustomOrderBanner() {
   return (
-    <section className="mt-8 md:mt-16">
-      <div className="mx-auto w-full max-w-[1240px] md:px-10">
-        <div className="bg-neutral-raised text-center px-7 py-[44px] md:rounded-3xl md:px-10 md:py-[72px]">
-          {/* Banner headline and subtitle. */}
-          <h2 className="font-serif font-medium text-[30px] md:text-[44px] leading-[1.2] md:leading-[1.15] text-text-primary mb-3 md:mb-4 m-0">
-            Chưa tìm được mẫu ưng ý?
-          </h2>
-          <p className="font-sans text-body md:text-[17px] text-text-secondary mb-[26px] md:mb-8 md:max-w-[460px] md:mx-auto m-0">
-            Tự thiết kế — chúng tôi sẽ làm theo yêu cầu của bạn.
-          </p>
-          {/* "ĐẶT THIẾT KẾ RIÊNG" call-to-action button. */}
-          <Link href="/custom" className="inline-block bg-primary hover:bg-primary-hover text-white border-none rounded-lg md:rounded-[10px] py-[15px] px-[30px] md:px-[34px] font-sans font-bold text-label md:text-body-sm tracking-button cursor-pointer transition-colors">
-            ĐẶT THIẾT KẾ RIÊNG
-          </Link>
+    <section className="mt-8 md:mt-12">
+      <div className="mx-auto w-full max-w-[1240px] px-margin-mobile md:px-10">
+        <div className="grid overflow-hidden rounded-2xl bg-neutral-raised md:min-h-[360px] md:grid-cols-[0.95fr_1.05fr] md:rounded-3xl">
+          <div className="relative min-h-[210px] md:min-h-[360px]">
+            <ProductImage src={BANNER_IMAGES.custom} alt="Người thợ đang sắp xếp bó hoa" sizes="(max-width: 768px) 100vw, 480px" />
+          </div>
+          <div className="flex flex-col items-start justify-center px-6 py-8 md:px-12 md:py-12 lg:px-16">
+            <p className="m-0 mb-3 font-sans text-label font-bold tracking-badge text-primary-deep">THIẾT KẾ RIÊNG</p>
+            <h2 className="m-0 font-serif text-[30px] font-medium leading-[1.15] text-text-primary md:text-[42px]">
+              Một bó hoa, mang lời bạn muốn nói.
+            </h2>
+            <p className="m-0 mt-3 max-w-[440px] font-sans text-body leading-relaxed text-text-secondary md:mt-4 md:text-[16px]">
+              Chọn kiểu cắm, hoa và số lượng. Cửa hàng xem yêu cầu trước khi duyệt.
+            </p>
+            <Link href="/custom" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-6 py-3 font-sans text-body-sm font-bold tracking-button text-white transition-colors hover:bg-primary-hover md:mt-7">
+              Thiết kế bó hoa của bạn
+            </Link>
+          </div>
         </div>
       </div>
     </section>

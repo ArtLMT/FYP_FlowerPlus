@@ -33,8 +33,9 @@ export default function OrdersView() {
       <DetailHeader title="Đơn hàng" />
 
       <div className="flex-1 overflow-y-auto no-scrollbar pt-6 pb-20 md:flex-none md:overflow-visible md:pt-0 md:pb-0">
-        {/* Status filter pills. */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar px-5 mb-4 md:px-0">
+        {/* Status filter pills: swipe sideways on mobile; wrap on desktop, where a hidden scrollbar left
+            later pills unreachable by mouse and the strip could sit scrolled with the first pill cut off. */}
+        <div className="flex gap-2 overflow-x-auto no-scrollbar px-5 mb-4 md:flex-wrap md:overflow-visible md:px-0">
           {ORDER_FILTERS.map((f) => {
             const on = f.key === orders.filter;
             return (

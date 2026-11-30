@@ -302,7 +302,7 @@ export default function ProductDetailView({
             <ul className="m-0 mt-3 flex list-disc flex-col gap-2 pl-5 font-sans text-body leading-relaxed text-text-secondary">
               <li>Giao trong {DELIVERY_AREA}, từ {DELIVERY_HOURS}. Ngày và khung giờ bạn chọn là mong muốn, cửa hàng sắp xếp theo đó.</li>
               <li>Giao qua GHN. Phí giao hàng hiện ở bước xác nhận, trước khi bạn đặt.</li>
-              <li>Thanh toán khi nhận hàng.</li>
+              <li>Thanh toán khi nhận hàng (COD) hoặc trực tuyến (mô phỏng); đơn gửi tặng thanh toán trực tuyến.</li>
               <li>
                 Xem thêm <Link href="/policies/delivery" className="text-primary underline">chính sách giao hàng</Link> và{" "}
                 <Link href="/policies/orders" className="text-primary underline">chính sách đặt hàng, hủy đơn</Link>.

@@ -29,10 +29,10 @@ export const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
   READY: "bg-accent-sage-light text-text-primary",
   DELIVERING: "bg-blue-50 text-blue-800",
   COMPLETED: "bg-accent-sage-light text-text-primary",
-  CANCELLED: "bg-red-50 text-red-800",
+  CANCELLED: "bg-red-100 text-red-800 ring-1 ring-inset ring-red-200",
   PENDING_REFUND: "bg-amber-50 text-amber-800",
   REFUNDED: "bg-neutral-raised text-text-secondary",
-  FAILED_DELIVERY: "bg-red-50 text-red-800",
+  FAILED_DELIVERY: "bg-red-100 text-red-800 ring-1 ring-inset ring-red-200",
 };
 
 export const ADVANCE_LABELS: Partial<Record<OrderStatus, string>> = {
@@ -66,4 +66,5 @@ export const FAILED_DELIVERY_REASONS: { value: FailedDeliveryReason; label: stri
   { value: "WRONG_ADDRESS", label: "Sai địa chỉ giao hàng", customerFault: true },
   { value: "COURIER_PROBLEM", label: "Sự cố từ đơn vị vận chuyển", customerFault: false },
   { value: "DAMAGED_IN_TRANSIT", label: "Hoa bị hư hỏng khi vận chuyển", customerFault: false },
+  { value: "SHOP_FAULT", label: "Lỗi từ cửa hàng", customerFault: false },
 ];

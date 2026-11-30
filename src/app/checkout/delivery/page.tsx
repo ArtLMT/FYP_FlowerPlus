@@ -20,7 +20,7 @@ const DATE_CHOICES = [
  * Checkout · Delivery — /checkout/delivery  (step 1 of 3)
  *
  * The customer picks one saved address, may state a wished date and slot, and may leave a note. New
- * addresses are added in the account address book. Payment is COD only; the GHN shipping fee is
+ * addresses are added in the account address book. COD or simulated online payment is chosen at the confirm step; the GHN shipping fee is
  * shown as an estimate at the confirm step and not yet charged.
  */
 export default function DeliveryPage() {
@@ -209,11 +209,11 @@ function DeliveryForm() {
           </span>
         </div>
 
-        {/* COD payment information. */}
+        {/* Payment information: the method is chosen on the confirm step. */}
         <div className="flex items-start gap-[10px] px-[22px] pt-[18px] pb-6 text-text-muted">
           <span className="material-symbols-outlined" style={{ fontSize: 20 }}>info</span>
           <span className="font-serif italic text-[16px] text-text-muted">
-            Thanh toán khi nhận hàng (COD). Cửa hàng sẽ xác nhận đơn và cố gắng giao theo thời gian bạn mong muốn.
+            Bạn chọn thanh toán khi nhận hàng (COD) hoặc trực tuyến (mô phỏng) ở bước xác nhận. Cửa hàng sẽ xác nhận đơn và cố gắng giao theo thời gian bạn mong muốn.
           </span>
         </div>
       </div>

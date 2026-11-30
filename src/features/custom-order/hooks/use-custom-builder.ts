@@ -3,8 +3,8 @@ import { useRouter } from "next/navigation";
 import { asApiError, type ApiError } from "@/lib/api";
 import { useResource } from "@/lib/hooks/use-resource";
 import { getAddresses, hasDeliveryArea, type AccountAddress } from "@/lib/services/addresses";
-import { getCustomOrderOptions, submitCustomOrder, type CustomOrderOptions } from "@/lib/services/custom-orders";
-import type { DeliveryTimeSlot, PaymentMethod } from "@/lib/services/orders";
+import { getCustomOrderOptions, submitCustomOrder, type CustomOrderOptions, type CustomPriceChange } from "@/lib/services/custom-orders";
+import type { DeliveryTimeSlot } from "@/lib/services/orders";
 import { quoteCustomShippingFee } from "@/lib/services/shipping";
 import { shippingFeeOf, type ShippingEstimate } from "@/features/custom-order/ShippingFeeRow";
 import { useCart } from "@/features/cart/cart-provider";
@@ -35,7 +35,8 @@ export function useCustomBuilder() {
   const [pickedAddressId, setAddressId] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [slot, setSlot] = useState<DeliveryTimeSlot | "">("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
+  /** The server's price after CHECKOUT_PRICE_CHANGED: shown in the dialog and sent once the customer agrees. */
+  const [priceChange, setPriceChange] = useState<CustomPriceChange | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,8 +70,10 @@ export function useCustomBuilder() {
   );
   const shippingEstimate: ShippingEstimate = address === null ? { state: "no-address" }
     : !addressHasArea ? { state: "no-area" }
-      : feeQuote.error ? { state: "error", message: feeQuote.error.message }
-        : feeQuote.loading || !feeQuote.data ? { state: "loading" }
+      // Loading first: a retry or a newly chosen address must not show the previous address's failure.
+      : feeQuote.loading ? { state: "loading" }
+        : feeQuote.error ? { state: "error", message: feeQuote.error.message }
+          : !feeQuote.data ? { state: "loading" }
           : { state: "ready", fee: feeQuote.data.shippingFee };
 
   const today = shopToday();
@@ -86,8 +89,11 @@ export function useCustomBuilder() {
     // No GHN area means no fee to charge; sending would ship the bouquet for free.
     ...(address !== null && !addressHasArea ? ["Chọn phường/xã cho địa chỉ giao hàng"] : []),
     ...(dateValid ? [] : ["Chọn ngày giao từ hôm nay trở đi"]),
+    ...(shippingEstimate.state === "error" ? ["Chưa tính được phí giao hàng: bấm “Thử lại” ở dòng phí giao hàng"] : []),
   ];
-  const canSubmit = missing.length === 0 && !submitting && shippingEstimate.state !== "loading";
+  // Only a ready GHN quote gives a total to confirm; a failed quote offers a retry instead (plan 29 Nov, section 0).
+  const canSubmit = missing.length === 0 && !submitting && shippingEstimate.state === "ready";
+  const estimate = subtotal + (fee ?? 0) + shippingFeeOf(shippingEstimate);
 
   /** Names what the server refused, takes it off the bouquet, and shows the fresh lists. */
   function dropUnavailable(failure: ApiError) {
@@ -103,7 +109,9 @@ export function useCustomBuilder() {
   }
 
   async function send() {
-    if (!canSubmit || type === null || addressId === null) return;
+    // After a price answer the server's own total is what is confirmed, even while the page re-quotes GHN.
+    const canSend = canSubmit || (priceChange !== null && missing.length === 0 && !submitting);
+    if (!canSend || type === null || addressId === null) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -115,13 +123,25 @@ export function useCustomBuilder() {
         deliveryDate: date || undefined,
         deliveryTimeSlot: date && slot ? slot : undefined,
         customerNote: customerNote.trim() || undefined,
-        paymentMethod,
+        paymentMethod: "ONLINE",
+        // What the dialog showed: the server's new price once it answered with one, else the page's total.
+        expectedTotal: priceChange?.payableTotal ?? estimate,
       });
       router.push(`/account/orders/${order.id}`);
     } catch (cause) {
       const failure = asApiError(cause);
+      if (failure.is("CHECKOUT_PRICE_CHANGED") && hasPrice(failure.details)) {
+        // Nothing was created. Keep the dialog open on the new price and refresh what the page shows.
+        const { currentSubtotal, shippingFee, payableTotal } = failure.details;
+        setPriceChange({ currentSubtotal, shippingFee, payableTotal });
+        feeQuote.reload();
+        setMaterialsRefresh((count) => count + 1);
+        setSubmitting(false);
+        return;
+      }
       if (failure.is("CUSTOM_CHOICE_UNAVAILABLE")) dropUnavailable(failure);
       else setError(failure.message);
+      setPriceChange(null);
       setConfirming(false);
       setSubmitting(false);
     }
@@ -157,22 +177,28 @@ export function useCustomBuilder() {
     fee,
     /** GHN's fee for the chosen address, fixed when the request is sent (0 for an address without a GHN area). */
     shippingEstimate,
-    estimate: subtotal + (fee ?? 0) + shippingFeeOf(shippingEstimate),
+    estimate,
+    retryFee: feeQuote.reload,
+    priceChange,
     missing,
     suspended,
     canSubmit,
     submitting,
     error,
     confirming,
-    paymentMethod,
-    setPaymentMethod,
     askToConfirm: (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (canSubmit) setConfirming(true);
     },
-    closeConfirm: () => setConfirming(false),
+    // Going back to the form drops the server price: the next confirm uses what the page then shows.
+    closeConfirm: () => { setConfirming(false); setPriceChange(null); },
     send,
     unavailable,
     closeUnavailable: () => setUnavailable(null),
   };
+}
+
+/** The CHECKOUT_PRICE_CHANGED details carry the full new price. */
+function hasPrice(details: Record<string, unknown>): details is Record<string, unknown> & CustomPriceChange {
+  return ["currentSubtotal", "shippingFee", "payableTotal"].every((key) => typeof details[key] === "number");
 }

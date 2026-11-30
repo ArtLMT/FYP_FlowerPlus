@@ -17,7 +17,8 @@ export function orderSummaryRows(order: PlacedOrder) {
     { k: "Địa chỉ", v: order.address.deliveryAddress },
     { k: "Thời gian mong muốn", v: order.deliveryWishText ?? "Không chọn" },
     ...(order.customerNote ? [{ k: "Ghi chú", v: order.customerNote }] : []),
-    { k: "Thanh toán", v: "Khi nhận hàng (COD)" },
+    // This screen only shows orders with no payment step: COD, or a total of 0 (online orders go to /payment).
+    { k: "Thanh toán", v: order.total === 0 ? "Không cần thanh toán (0 ₫)" : "Khi nhận hàng (COD)" },
     { k: "Phí giao hàng", v: order.shippingFee === 0 ? "Miễn phí" : formatVND(order.shippingFee) },
   ];
 }

@@ -93,7 +93,7 @@ export const CUSTOM_ONLINE_TRACK_STEPS: { status: CustomerOrderStatus; label: st
 
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   COD: "Khi nhận hàng (COD)",
-  ONLINE: "Trực tuyến (mô phỏng)",
+  ONLINE: "Trực tuyến",
 };
 
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {

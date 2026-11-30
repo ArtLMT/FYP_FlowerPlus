@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Container from "@/components/ui/Container";
 import { POLICIES, POLICY_ORDER } from "@/features/policy/policies";
-import { DELIVERY_HOURS, SHOP_EMAIL } from "@/lib/shop";
+import { DELIVERY_AREA, DELIVERY_HOURS, SHOP_EMAIL } from "@/lib/shop";
 
 /** Every link goes to a page that exists (decision record 2026-11-21 removed the dead ones). */
 const SHOP_LINKS = [
@@ -20,10 +20,9 @@ const SHOP_LINKS = [
  */
 export default function Footer() {
   return (
-    <footer className="bg-neutral-raised mt-8 md:mt-16">
+    <footer className="bg-neutral-raised mt-16">
       <Container className="pt-[34px] md:pt-14 pb-[30px] md:pb-10">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.4fr_1fr] md:gap-12">
-          {/* Brand + address */}
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.15fr_0.9fr_1fr] md:gap-10 lg:gap-16">
           <div>
             <p className="font-serif text-[28px] md:text-[30px] italic text-primary tracking-heading mb-4 m-0">
               FlowerPlus
@@ -31,15 +30,12 @@ export default function Footer() {
             <address className="not-italic font-sans text-body md:text-[14px] leading-[1.7] text-text-secondary">
               12 Đường Hoa Sữa, Phường Bến Nghé<br />
               Quận 1, TP. Hồ Chí Minh<br />
-              Giao hàng: {DELIVERY_HOURS} hằng ngày<br />
-              <a href={`mailto:${SHOP_EMAIL}`} className="text-text-secondary underline hover:text-primary transition-colors">{SHOP_EMAIL}</a>
             </address>
           </div>
 
-          {/* Shop links — desktop only (mobile has the tab bar). */}
-          <nav aria-label="Liên kết cửa hàng" className="hidden md:block">
+          <nav aria-label="Khám phá cửa hàng" className="hidden md:block">
             <p className="font-sans font-bold text-label tracking-[0.14em] text-text-muted mb-4 m-0">
-              CỬA HÀNG
+              KHÁM PHÁ
             </p>
             <div className="flex flex-col gap-[10px]">
               {SHOP_LINKS.map(({ label, href }) => (
@@ -49,6 +45,15 @@ export default function Footer() {
               ))}
             </div>
           </nav>
+
+          <div>
+            <p className="font-sans font-bold text-label tracking-[0.14em] text-text-muted mb-4 m-0">LIÊN HỆ & GIAO HÀNG</p>
+            <address className="not-italic font-sans text-[14px] leading-[1.8] text-text-secondary">
+              <a href={`mailto:${SHOP_EMAIL}`} className="text-text-secondary underline hover:text-primary transition-colors">{SHOP_EMAIL}</a><br />
+              Giao hàng {DELIVERY_AREA}<br />
+              {DELIVERY_HOURS} hằng ngày
+            </address>
+          </div>
         </div>
       </Container>
 

@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import CustomOrderCards from "@/features/account/components/CustomOrderCards";
 import { DeliveryJourney, DeliveryTracking } from "@/features/account/components/DeliveryTracking";
 import DetailHeader from "@/features/account/components/DetailHeader";
+import RefundPolicyNote from "@/features/payment/RefundPolicyNote";
 import {
   CUSTOMER_STATUS_LABELS,
   CUSTOMER_STATUS_STYLES,
@@ -151,8 +152,8 @@ function OrderDetail({
         {order.status === "AWAITING_PAYMENT" && (
           <div className="mt-5 flex flex-col gap-2 rounded-[4px] bg-amber-50 p-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="m-0 font-sans text-body-sm text-amber-900">
-              Đơn đang chờ thanh toán trực tuyến (mô phỏng, không trừ tiền thật).
-              {order.online?.dueAt && <> Hạn thanh toán: <strong>{formatShopDateTime(order.online.dueAt)}</strong>. Quá hạn đơn sẽ tự động hủy.</>}
+              Đơn đang chờ thanh toán trực tuyến.
+              {order.online?.dueAt && <> Hạn thanh toán: <strong>{formatShopDateTime(order.online.dueAt)}</strong>. Quá hạn đơn sẽ tự động hủy{order.type === "STANDARD" ? " và sản phẩm còn bán được đưa lại vào giỏ hàng (mỗi sản phẩm tối đa 99)" : ""}.</>}
             </p>
             <Link
               href={`/payment/${order.id}`}
@@ -164,7 +165,7 @@ function OrderDetail({
         )}
         {order.status === "PENDING_REFUND" && (
           <p className="m-0 mt-4 rounded-[4px] bg-amber-50 p-3 font-sans text-body-sm text-amber-900">
-            Đơn đã thanh toán nên cửa hàng sẽ hoàn tiền (mô phỏng). Khi cửa hàng ghi nhận, trạng thái sẽ chuyển sang &quot;Đã hoàn tiền&quot;.
+            Đơn đã thanh toán nên cửa hàng sẽ hoàn tiền. Khi cửa hàng ghi nhận, trạng thái sẽ chuyển sang &quot;Đã hoàn tiền&quot;.
           </p>
         )}
 
@@ -257,6 +258,9 @@ function OrderDetail({
         </div>
       </Card>
 
+      {/* Online-paid orders: the refund terms next to the payment figures. */}
+      {order.paymentMethod === "ONLINE" && <RefundPolicyNote className="mt-4" />}
+
       {/* Status history timeline, newest first. */}
       <Card title="Lịch sử đơn hàng">
         <ol className="m-0 p-0 list-none ml-1.5 border-l border-neutral-border pl-[22px]">
@@ -345,13 +349,14 @@ function CancelOrderDialog({
           Đơn hàng sẽ bị hủy và không thể khôi phục. Lý do hủy là bắt buộc và sẽ được lưu trong lịch sử đơn hàng.
         </p>
         {account.role === "CUSTOMER" && <p className="text-sm text-text-secondary">Hủy đơn trước khi chuẩn bị không cộng điểm phạt.</p>}
-        {paid && <p className="m-0 text-sm text-text-secondary">Đơn đã thanh toán trực tuyến (mô phỏng) nên sau khi hủy, đơn chuyển sang &quot;Chờ hoàn tiền&quot; và cửa hàng sẽ ghi nhận hoàn tiền.</p>}
+        {paid && <p className="m-0 text-sm text-text-secondary">Đơn đã thanh toán trực tuyến nên sau khi hủy, đơn chuyển sang &quot;Chờ hoàn tiền&quot; và cửa hàng sẽ ghi nhận hoàn tiền.</p>}
         <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">
           Lý do hủy đơn
           <textarea
             autoFocus
             required
             rows={4}
+            maxLength={500}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             placeholder="Ví dụ: Tôi đặt nhầm ngày giao…"
@@ -377,17 +382,21 @@ function Tracker({ status, custom, online }: { status: CustomerOrder["status"]; 
   if (current < 0) return null;
   const progress = (current / (steps.length - 1)) * 100;
 
+  // Equal columns, so long labels ("Chờ thanh toán") wrap inside their own column instead of
+  // running into the next one; the line runs from the first dot's centre to the last one's.
+  const edge = `${50 / steps.length}%`;
+
   return (
-    <div className="relative mt-6 px-2">
-      <div className="absolute top-[11px] left-[38px] right-[38px] h-0.5 bg-neutral-border">
+    <div className="relative mt-6">
+      <div aria-hidden className="absolute top-[11px] h-0.5 bg-neutral-border" style={{ left: edge, right: edge }}>
         <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
       </div>
-      <ol className="relative flex justify-between m-0 p-0 list-none">
+      <ol className="relative flex m-0 p-0 list-none">
         {steps.map((step, index) => {
           const done = index < current;
           const here = index === current;
           return (
-            <li key={step.status} className="flex flex-col items-center gap-2 w-[60px]">
+            <li key={step.status} className="relative flex-1 min-w-0 px-1 flex flex-col items-center gap-2">
               {done || (here && status === "COMPLETED") ? (
                 <span className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-white">
                   <span className="material-symbols-outlined" style={{ fontSize: 15 }}>check</span>
@@ -402,7 +411,7 @@ function Tracker({ status, custom, online }: { status: CustomerOrder["status"]; 
                 </span>
               )}
               <span
-                className={`whitespace-nowrap font-sans font-bold text-label uppercase tracking-badge text-center ${
+                className={`font-sans font-bold text-label leading-tight uppercase tracking-normal sm:tracking-badge text-center ${
                   index <= current ? "text-primary-deep" : "text-text-muted"
                 }`}
               >

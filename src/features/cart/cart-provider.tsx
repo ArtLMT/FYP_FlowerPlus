@@ -34,7 +34,7 @@ interface CartContextValue {
   /** Quantity 0 removes the line. Throws ApiError. */
   setQty: (productId: string, quantity: number) => Promise<void>;
   remove: (productId: string) => Promise<void>;
-  /** Total quantity across all lines — for the badge. */
+  /** Number of distinct products in the Cart — for the badge. */
   count: number;
 }
 

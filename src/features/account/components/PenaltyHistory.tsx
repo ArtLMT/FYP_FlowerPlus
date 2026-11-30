@@ -15,6 +15,7 @@ export default function PenaltyHistory({ standing: s, admin = false, loading, on
   return <div className="space-y-4">
     <p className="font-semibold">{statuses[s.status]} · <span className={s.activePoints >= s.threshold ? "text-red-700" : "text-text-primary"}>{s.activePoints} / {s.threshold} điểm phạt đang hiệu lực</span></p>
     <p className="text-sm text-text-secondary">Điểm hết hiệu lực sau 6 tháng. Đủ 12 điểm sẽ bị đình chỉ; điểm hết hạn không tự gỡ đình chỉ. Cửa hàng xem xét trước khi mở lại tài khoản.</p>
+    <p className="text-sm text-text-secondary">Điểm phạt chỉ phát sinh khi đơn thanh toán khi nhận hàng (còn tiền phải thu) giao không thành do khách: 6 điểm. Đơn đã thanh toán trực tuyến, đơn 0 ₫ và việc hủy đơn trước khi chuẩn bị không cộng điểm. Điểm đã ghi trước đây giữ nguyên.</p>
     <h3 className="font-semibold">Lịch sử điểm phạt</h3>
     {s.transactions.content.length === 0 ? <p className="text-sm text-text-muted">Chưa có điểm phạt.</p> : <ul className="divide-y divide-neutral-border">
       {s.transactions.content.map((entry) => <li key={entry.id} className="space-y-1 py-3 text-sm">

@@ -18,7 +18,7 @@ export default function ProductImage({ src, alt, sizes, className, priority }: P
   if (!src?.trim() || failedSrc === src) {
     return (
       <div
-        className="absolute inset-0 bg-[#111] text-white/75 [container-type:inline-size]"
+        className="absolute inset-0 bg-neutral-raised text-text-muted [container-type:inline-size]"
         role={alt ? "img" : undefined}
         aria-label={alt ? `Chưa có ảnh: ${alt}` : undefined}
         aria-hidden={alt ? undefined : true}

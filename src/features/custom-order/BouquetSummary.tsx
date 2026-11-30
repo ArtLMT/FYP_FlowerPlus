@@ -7,7 +7,7 @@ import { formatVND } from "@/lib/utils";
  * "Bó hoa của bạn": what is picked, the live estimate and the submit button. Sticky beside the form on
  * large screens and the last block of the page on small ones, where `BouquetBar` links down to it.
  */
-export default function BouquetSummary({ lines, quantities, subtotal, fee, shippingEstimate, estimate, missing, submitting, canSubmit, onSet, onChange, onSettle, onRemove }: {
+export default function BouquetSummary({ lines, quantities, subtotal, fee, shippingEstimate, estimate, missing, submitting, canSubmit, onRetryFee, onSet, onChange, onSettle, onRemove }: {
   lines: { material: Material; quantity: number }[];
   quantities: Record<string, string>;
   subtotal: number;
@@ -18,6 +18,8 @@ export default function BouquetSummary({ lines, quantities, subtotal, fee, shipp
   missing: string[];
   submitting: boolean;
   canSubmit: boolean;
+  /** Asks GHN again after a failed quote. */
+  onRetryFee?: () => void;
   onSet: (material: Material, value: string) => void;
   onChange: (material: Material, change: number) => void;
   onSettle: (id: string) => void;
@@ -51,14 +53,14 @@ export default function BouquetSummary({ lines, quantities, subtotal, fee, shipp
     <dl className="m-0 mt-3 border-t border-neutral-border pt-3 font-sans text-body text-text-secondary">
       <div className="flex justify-between"><dt>Nguyên liệu</dt><dd className="m-0">{formatVND(subtotal)}</dd></div>
       <div className="mt-1 flex justify-between"><dt>Phí công</dt><dd className="m-0">{fee === null ? "—" : formatVND(fee)}</dd></div>
-      <ShippingFeeRow estimate={shippingEstimate} />
+      <ShippingFeeRow estimate={shippingEstimate} onRetry={onRetryFee} />
       <div className="mt-2 flex items-baseline justify-between text-text-primary">
         <dt className="font-serif text-[20px] font-semibold">Tạm tính</dt>
         <dd className="m-0 font-serif text-[24px] font-semibold text-primary-deep">{formatVND(estimate)}</dd>
       </div>
     </dl>
 
-    <p className="m-0 mt-2 font-sans text-body-sm text-text-secondary">Thanh toán khi nhận hàng (COD). Cửa hàng xem yêu cầu của bạn và có thể đề xuất thay đổi trước khi duyệt.</p>
+    <p className="m-0 mt-2 font-sans text-body-sm text-text-secondary">Thanh toán trực tuyến (mô phỏng) sau khi cửa hàng duyệt. Cửa hàng xem yêu cầu của bạn và có thể đề xuất thay đổi trước khi duyệt.</p>
 
     {missing.length > 0 && <div className="mt-3 rounded-xl bg-neutral-surface p-3 font-sans text-body-sm text-text-primary">
       <p className="m-0 font-bold">Còn thiếu:</p>
@@ -76,7 +78,7 @@ export default function BouquetSummary({ lines, quantities, subtotal, fee, shipp
  * padding keeps the button clear of the floating chat button.
  */
 export function BouquetBar({ count, estimate }: { count: number; estimate: number }) {
-  return <div className="fixed inset-x-0 bottom-[77px] z-40 border-t border-neutral-border bg-white py-2.5 pl-4 pr-[84px] shadow-[0_-4px_12px_rgba(46,26,22,0.08)] md:bottom-0 lg:hidden">
+  return <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-40 border-t border-neutral-border bg-white py-2.5 pl-4 pr-[84px] shadow-[0_-4px_12px_rgba(46,26,22,0.08)] md:bottom-0 lg:hidden">
     <div className="flex items-center justify-between gap-3">
       <p className="m-0 min-w-0 font-sans text-body-sm text-text-secondary">
         {count} loại · <span className="font-serif text-[20px] font-semibold text-primary-deep">{formatVND(estimate)}</span>

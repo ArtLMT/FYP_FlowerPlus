@@ -29,16 +29,20 @@ const STATE_LABELS: Record<TermsState, string> = {
 /**
  * The custom part of the admin order page (screen inventory B3, B4): the agreed terms, Approve, the
  * "propose changes" form prefilled from the agreed terms, and every version so far. Cancel is the
- * page's existing action. Approving confirms a COD order, so it asks first.
+ * page's existing action. Approving confirms an older COD order, or opens the simulated online
+ * payment of a new one, so it asks first.
  */
 export default function CustomOrderPanel({ order, saving, onPropose, onApprove }: {
   order: ManagementOrder;
   saving: boolean;
   onPropose: (basedOnTermsNo: number, input: ProposalInput) => Promise<boolean>;
-  onApprove: (termsNo: number) => Promise<boolean>;
+  onApprove: (termsNo: number, buyerConfirmationNote: string) => Promise<boolean>;
 }) {
   const [proposing, setProposing] = useState(false);
   const [approving, setApproving] = useState(false);
+  // Staff call the buyer about this final version before approving; Start Preparing then does not ask again.
+  const [callConfirmed, setCallConfirmed] = useState(false);
+  const [callNote, setCallNote] = useState("");
   const custom = order.custom;
   if (!custom) return null;
 
@@ -88,10 +92,20 @@ export default function CustomOrderPanel({ order, saving, onPropose, onApprove }
       onClose={() => { if (!saving) setApproving(false); }}
       footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button type="button" disabled={saving} onClick={() => setApproving(false)} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Quay lại</Button>
-        <Button type="button" disabled={saving} onClick={() => void onApprove(agreed.termsNo).then(() => setApproving(false))} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang duyệt…" : "Xác nhận duyệt"}</Button>
+        <Button type="button" disabled={saving || !callConfirmed} onClick={() => void onApprove(agreed.termsNo, callNote.trim()).then(() => setApproving(false))} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang duyệt…" : "Xác nhận duyệt"}</Button>
       </div>}
     >
-      <p className="text-sm text-text-secondary">Đơn thanh toán khi nhận hàng: duyệt cũng là xác nhận đơn. Nguyên liệu chỉ bị trừ khi bắt đầu chuẩn bị.</p>
+      <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Gọi <strong>người đặt</strong> (không phải người nhận quà) để xác nhận đúng phiên bản này trước khi duyệt. Nếu khách muốn đổi, gửi đề xuất mới thay vì sửa qua điện thoại. Lời xác nhận được lưu trong lịch sử đơn; khi bắt đầu chuẩn bị không phải gọi lại.</p>
+      <label className="mb-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-neutral-border px-3 text-sm">
+        <input type="checkbox" checked={callConfirmed} onChange={(event) => setCallConfirmed(event.target.checked)} />
+        <span>Người đặt đã xác nhận phiên bản số {agreed.termsNo}</span>
+      </label>
+      <label className="mb-3 flex flex-col gap-1 text-xs font-semibold text-text-secondary">Ghi chú cuộc gọi (không bắt buộc)
+        <textarea rows={2} maxLength={500} value={callNote} onChange={(event) => setCallNote(event.target.value)} className={FIELD} />
+      </label>
+      <p className="text-sm text-text-secondary">{order.paymentMethod === "COD"
+        ? "Đơn thanh toán khi nhận hàng (yêu cầu gửi trước khi đổi sang trả trước): duyệt cũng là xác nhận đơn."
+        : "Thanh toán trực tuyến (mô phỏng): duyệt mở bước thanh toán; khách trả trên trang thanh toán trong 3 ngày, quá hạn đơn tự hủy."}{" "}Nguyên liệu chỉ bị trừ khi bắt đầu chuẩn bị.</p>
       <div className="mt-3"><TermsBlock terms={agreed} title={`Giá ${money(agreed.price)}`} /></div>
       <p className="mt-3 text-sm text-text-secondary">Phí giao hàng (GHN, cố định khi khách gửi) {money(order.shippingFee)} · <strong className="text-text-primary">khách trả {money(agreed.price + order.shippingFee)}</strong></p>
     </ModalDialog>}

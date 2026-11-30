@@ -232,6 +232,8 @@ function ReportBody({ report, previous }: { report: SalesReport; previous: Sales
       <Tile label="Phí giao (đơn GHN)" value={formatVND(t.shippingResult)} tone={t.shippingResult < 0 ? "loss" : undefined}
         hint={`Đã thu ${formatVND(t.shippingCollected)} − GHN tính ${formatVND(t.ghnFeesPaid)}; đã tính vào lợi nhuận`} />
     </div>
+    {/* Scope of the figures (plan 29 Nov §0 "Bước 2"): say what they leave out instead of calling it real profit. */}
+    <p className="text-xs text-text-muted">Phạm vi: doanh thu, chi phí nguyên liệu và lợi nhuận chỉ tính đơn đã hoàn thành. Nguyên liệu đã xuất cho đơn bị hủy sau khi chuẩn bị (cửa hàng không thể hoàn thành) và đơn giao thất bại không nằm trong chi phí hay hao hụt ở đây. “Đơn đã hủy” đếm mỗi đơn một lần theo ngày hủy, gồm cả đơn đã trả trước chuyển sang Chờ hoàn tiền; không cộng thêm khi hoàn tiền; đơn giao thất bại không tính. Thanh toán trực tuyến là mô phỏng. Đây không phải lợi nhuận thực của cửa hàng.</p>
     {t.completedOrders > 0 && <TopProducts products={report.topProducts} />}
   </div>;
 }

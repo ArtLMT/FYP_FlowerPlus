@@ -72,6 +72,7 @@ export default function OrderManager({ stockByOrder, selectedId, onSelect, initi
     onReload={m.reloadOrder}
     onAdvance={m.advance}
     onCancel={m.cancel}
+    onStoreCancel={m.storeCancel}
     onFailDelivery={m.failDelivery}
     onRefund={m.refund}
     onPropose={m.propose}

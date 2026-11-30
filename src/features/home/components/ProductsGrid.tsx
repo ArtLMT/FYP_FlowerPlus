@@ -102,9 +102,9 @@ export default function ProductsGrid({
         <div className="pt-6 text-center md:pt-8">
           <Link
             href={seeAllHref}
-            className="inline-block rounded-full border-[1.5px] border-primary px-8 py-3 font-sans text-body-sm font-bold tracking-button text-primary hover:bg-neutral-surface"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-primary px-6 py-2.5 font-sans text-body-sm font-bold tracking-button text-primary hover:bg-neutral-surface"
           >
-            {selectedChip ? `XEM TẤT CẢ HOA ${selectedChip.name.toUpperCase()}` : "XEM TẤT CẢ"} ({matching.length})
+            {selectedChip ? `Xem tất cả hoa ${selectedChip.name}` : "Xem tất cả mẫu hoa"} ({matching.length})
           </Link>
         </div>
       </Container>

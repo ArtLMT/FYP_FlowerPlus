@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import Notice, { NoticeLink } from "@/components/ui/Notice";
 import ProductImage from "@/components/ui/ProductImage";
 import CheckoutGate from "@/features/checkout/components/CheckoutGate";
+import BuyerPhoneNotice from "@/features/checkout/components/BuyerPhoneNotice";
 import CheckoutHeader from "@/features/checkout/components/CheckoutHeader";
 import PaymentMethodChoice from "@/features/payment/PaymentMethodChoice";
 import Stepper from "@/features/checkout/components/Stepper";
@@ -37,7 +38,7 @@ export default function ConfirmPage() {
  * the bottom. Submit logic lives in `features/checkout/hooks/use-place-order.ts`.
  */
 function ConfirmView() {
-  const { cart, selection, address, needsNewSelection, paymentMethod, setPaymentMethod, placing, error, priceChanged, submit, voucherCode, voucherQuote, droppedVoucher, shippingEstimate, payableTotal } = usePlaceOrder();
+  const { cart, selection, address, needsNewSelection, paymentMethod, setPaymentMethod, gift, setGift, placing, error, priceChanged, submit, voucherCode, voucherQuote, droppedVoucher, shippingEstimate, retryFee, productsTotal, payableTotal, canPlace } = usePlaceOrder();
 
   // Delivery choices are missing or stale: ask the customer to pick them again.
   if (needsNewSelection || !selection) {
@@ -64,6 +65,7 @@ function ConfirmView() {
                 <Link href="/cart" className="font-bold underline">Xem giỏ hàng</Link>
               </p>
             )}
+            <BuyerPhoneNotice className="mx-[22px] mt-3 md:mx-0 md:mt-2" />
             {priceChanged && <section aria-label="Tổng tiền mới" className="mx-[22px] mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 font-sans text-sm text-amber-950 md:mt-2">
               <p className="m-0 font-bold">Tổng tiền đã được cập nhật. Vui lòng xem lại trước khi đặt hàng.</p>
               <dl className="mb-0 mt-2 grid grid-cols-2 gap-y-1"><dt>Tạm tính</dt><dd className="m-0 text-right">{formatVND(priceChanged.currentSubtotal)}</dd><dt>Giảm giá mã</dt><dd className="m-0 text-right">{formatVND(priceChanged.voucherDiscount)}</dd><dt>Giao hàng</dt><dd className="m-0 text-right">{formatVND(priceChanged.shippingFee)}</dd><dt className="font-bold">Cần thanh toán</dt><dd className="m-0 text-right font-bold">{formatVND(priceChanged.payableTotal)}</dd></dl>
@@ -137,10 +139,18 @@ function ConfirmView() {
             {/* Payment method: COD, or the simulated online gateway (no real money). */}
             <h2 className="font-serif font-medium text-[27px] mt-7 mb-[14px] px-[22px]">Thanh toán</h2>
             <div className="px-[22px]">
-              <PaymentMethodChoice value={paymentMethod} onChange={setPaymentMethod} disabled={placing} />
+              {/* A gift the buyer pays for: forces online; unticking lets COD be chosen again (plan 29 Nov, section 1). */}
+              <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-border bg-white p-3">
+                <input type="checkbox" checked={gift} disabled={placing} onChange={(event) => setGift(event.target.checked)} className="mt-1 accent-[var(--color-primary)]" />
+                <span className="min-w-0">
+                  <span className="block font-sans text-[16px] font-bold text-text-primary">Gửi tặng — tôi thanh toán, người nhận không trả tiền</span>
+                  <span className="block font-sans text-body-sm text-text-secondary">Đơn gửi tặng được thanh toán trực tuyến (mô phỏng) trước khi giao.</span>
+                </span>
+              </label>
+              <PaymentMethodChoice value={paymentMethod} onChange={setPaymentMethod} disabled={placing} codDisabled={gift && (payableTotal ?? productsTotal) > 0} />
               {paymentMethod === "ONLINE" && (
                 <p className="font-sans text-body-sm text-text-muted mt-2 mb-0">
-                  Sau khi đặt hàng bạn sẽ được chuyển đến cổng thanh toán mô phỏng và cần thanh toán trong 15 phút, nếu không đơn sẽ tự động bị hủy.
+                  Sau khi đặt hàng bạn sẽ được chuyển đến trang thanh toán và cần thanh toán trong 15 phút. Thanh toán thất bại thì bạn thử lại được trong thời gian này; quá 15 phút đơn tự động bị hủy và sản phẩm còn bán được đưa lại vào giỏ hàng (mỗi sản phẩm tối đa 99).
                 </p>
               )}
             </div>
@@ -165,8 +175,11 @@ function ConfirmView() {
               <p className="font-sans text-body-sm text-text-muted mt-1 mb-0">
                 {shippingEstimate.state === "no-area"
                   ? <>Địa chỉ chưa có phường/xã. <Link href="/account/info" className="text-primary underline">Sửa địa chỉ</Link> để xem phí và đặt hàng.</>
-                  : shippingEstimate.state === "error" ? shippingEstimate.message
-                    : "Theo Giao Hàng Nhanh (GHN), đã cộng vào tổng tiền."}
+                  : shippingEstimate.state === "error"
+                    ? <>{shippingEstimate.message} Chưa có phí giao hàng nên chưa thể đặt hàng.{" "}
+                      <button type="button" onClick={retryFee} className="font-bold text-primary underline">Thử lại</button></>
+                    : shippingEstimate.state === "loading" ? "Đang hỏi phí Giao Hàng Nhanh (GHN) cho địa chỉ này."
+                      : "Theo Giao Hàng Nhanh (GHN), đã cộng vào tổng tiền."}
               </p>
             </div>
             {voucherCode && <div className="flex items-center justify-between mb-3 text-primary-deep">
@@ -179,16 +192,18 @@ function ConfirmView() {
             <div className="h-px bg-neutral-border mt-2 mb-4" />
             <div className="flex items-baseline justify-between">
               <span className="font-serif font-semibold text-[26px]">Tổng cộng</span>
-              <span className="font-serif font-semibold text-[26px]">{formatVND(payableTotal)}</span>
+              <span className="font-serif font-semibold text-[26px]">{payableTotal === null ? "—" : formatVND(payableTotal)}</span>
             </div>
             <p className="font-sans text-body-sm text-text-muted mt-3 mb-0">
-              Giá được chốt khi đơn hàng được tạo.
+              {payableTotal === null
+                ? <>Tổng cuối đang chờ phí giao hàng ({formatVND(productsTotal)} tiền hàng chưa gồm phí giao). Chỉ đặt hàng được khi đã có phí.</>
+                : "Giá được chốt khi đơn hàng được tạo."}
             </p>
 
             <PlaceOrderButton
               className="hidden md:block w-full text-center bg-primary text-white rounded-full py-4 mt-5 font-sans font-bold text-body-sm tracking-[0.1em] hover:bg-primary-hover transition-colors"
               placing={placing}
-              disabled={placing || !address || shippingEstimate.state === "loading" || shippingEstimate.state === "no-area"}
+              disabled={!canPlace}
               onClick={() => void submit()}
             />
           </aside>
@@ -200,7 +215,7 @@ function ConfirmView() {
         <PlaceOrderButton
           className="block w-full text-center bg-primary text-white rounded-full py-[19px] font-sans font-bold text-body-sm tracking-[0.1em] hover:bg-primary-hover transition-colors"
           placing={placing}
-          disabled={placing || !address || shippingEstimate.state === "loading" || shippingEstimate.state === "no-area"}
+          disabled={!canPlace}
           onClick={() => void submit()}
         />
       </div>

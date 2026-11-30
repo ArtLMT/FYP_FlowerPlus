@@ -2,7 +2,7 @@ import { api, groupFieldErrors, path, withQuery, type ErrorMessages, type Page, 
 import type { MaterialType, MaterialUnit } from "@/lib/services/materials";
 import type { CustomerOrder, CustomerOrderStatus, DeliveryTimeSlot, ManagementOrder, OrderStatus, PaymentMethod } from "@/lib/services/orders";
 
-/** A custom order: the customer designs it, staff may propose changes, and approval confirms it (COD). */
+/** A custom order: the customer designs it, staff may propose changes, and approval opens its simulated online payment (older COD requests: approval confirms it). */
 
 export interface CustomOrderOptions {
   arrangementTypes: { id: string; name: string; labourFee: number }[];
@@ -46,8 +46,20 @@ export interface CustomOrderInput {
   deliveryDate?: string;
   deliveryTimeSlot?: DeliveryTimeSlot;
   customerNote?: string;
-  /** Left out means COD. Online is paid after the shop approves (simulated gateway). */
+  /** Since 29 Nov a new request is ONLINE only (left out means ONLINE; COD is refused). Paid after approval (simulated gateway). */
   paymentMethod?: PaymentMethod;
+  /**
+   * The total the customer confirmed: materials + labour + GHN fee. Missing or stale → CHECKOUT_PRICE_CHANGED
+   * with the current price; nothing is created.
+   */
+  expectedTotal: number;
+}
+
+/** CHECKOUT_PRICE_CHANGED on a custom request: `currentSubtotal` is materials + labour, no voucher. */
+export interface CustomPriceChange {
+  currentSubtotal: number;
+  shippingFee: number;
+  payableTotal: number;
 }
 
 export interface ProposalInput {
@@ -62,6 +74,9 @@ function fieldMessage({ field, rule }: ValidationFieldError) {
   if (rule === "WholeQuantity") return "Chỉ nguyên liệu tính theo mét mới có số lẻ.";
   if (rule === "DuplicateMaterial") return "Mỗi nguyên liệu chỉ được chọn một lần.";
   if (rule === "SlotNeedsDate") return "Hãy chọn ngày trước khi chọn khung giờ.";
+  if (rule === "OnlineOnly") return "Yêu cầu thiết kế riêng mới chỉ thanh toán trực tuyến.";
+  // A new request must carry the total the customer agreed to (plan 29 Nov, section 1).
+  if (field === "expectedTotal") return "Chưa có tổng tiền để xác nhận. Hãy chờ phí giao hàng rồi gửi lại yêu cầu.";
   if (field === "price") return "Giá phải là số nguyên VND lớn hơn 0.";
   if (field === "note" || field === "customerNote") return "Ghi chú quá dài.";
   return "Số lượng phải lớn hơn 0 và không quá 999.";
@@ -75,6 +90,7 @@ const TERMS_CHANGED = "Nội dung yêu cầu vừa thay đổi. Trang đã đư�
 const sharedCodes: NonNullable<ErrorMessages["codes"]> = {
   CUSTOM_CHOICE_UNAVAILABLE: CHOICE_GONE,
   CUSTOM_TERMS_CHANGED: TERMS_CHANGED,
+  CHECKOUT_PRICE_CHANGED: "Giá vừa thay đổi. Vui lòng xem tổng tiền mới và xác nhận lại trước khi gửi.",
   CUSTOM_REQUEST_LIMIT:
     "Bạn đang có 3 yêu cầu thiết kế riêng chờ xử lý. Hãy chờ cửa hàng phản hồi hoặc hủy bớt một yêu cầu trước khi gửi thêm.",
   ORDER_NOT_FOUND: "Không tìm thấy đơn hàng này.",
@@ -95,7 +111,7 @@ export const getCustomOrderMaterials = ({ ids, ...query }: CustomMaterialQuery) 
     { errors: { fallback: "Không thể tải danh sách nguyên liệu." } },
   );
 
-/** The server prices the request from its own rows; only choices and quantities are sent. */
+/** The server prices the request from its own rows and compares it with the confirmed `expectedTotal`. */
 export const submitCustomOrder = (input: CustomOrderInput) =>
   api<CustomerOrder>("/api/custom-orders", { method: "POST", body: input, errors });
 
@@ -121,9 +137,10 @@ export const proposeChanges = (orderId: string, expectedStatus: OrderStatus, bas
     errors,
   });
 
-export const approveCustomOrder = (orderId: string, expectedStatus: OrderStatus, termsNo: number) =>
+/** Staff called the buyer about this final version first (plan 29 Nov §0); Start Preparing then does not ask again. */
+export const approveCustomOrder = (orderId: string, expectedStatus: OrderStatus, termsNo: number, buyerConfirmationNote: string) =>
   api<ManagementOrder>(path`/api/manage/orders/${orderId}/approve`, {
     method: "POST",
-    body: { expectedStatus, termsNo },
+    body: { expectedStatus, termsNo, buyerConfirmed: true, buyerConfirmationNote: buyerConfirmationNote || null },
     errors,
   });

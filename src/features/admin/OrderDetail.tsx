@@ -15,7 +15,7 @@ import { ADVANCE_LABELS, FAILED_DELIVERY_REASONS, ORDER_STATUS_LABELS } from "@/
 import { productTypeLabel } from "@/features/admin/product-labels";
 import type { OrderStock } from "@/lib/services/inventory";
 import type { ProposalInput } from "@/lib/services/custom-orders";
-import { getBuyerContact, type CourierInput, type FailedDeliveryReason, type ManagementOrder } from "@/lib/services/orders";
+import { getBuyerContact, type AdvanceInput, type BuyerContact, type CourierInput, type FailedDeliveryReason, type FaultEvidence, type ManagementOrder } from "@/lib/services/orders";
 import { formatShopDateTime } from "@/lib/utils";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 
@@ -46,6 +46,7 @@ export default function OrderDetail({
   onReload,
   onAdvance,
   onCancel,
+  onStoreCancel,
   onFailDelivery,
   onRefund,
   onPropose,
@@ -64,16 +65,21 @@ export default function OrderDetail({
   viewerId: string | undefined;
   onBack: () => void;
   onReload: () => void;
-  onAdvance: (courier?: CourierInput) => Promise<boolean>;
+  onAdvance: (input?: AdvanceInput) => Promise<boolean>;
   onCancel: (note: string, requestedByCustomer: boolean) => Promise<boolean>;
-  onFailDelivery: (reason: FailedDeliveryReason, note: string) => Promise<boolean>;
+  /** "Hủy do cửa hàng không thể hoàn thành" (Preparing or Ready, before handover). */
+  onStoreCancel: (reason: string) => Promise<boolean>;
+  onFailDelivery: (reason: FailedDeliveryReason, note: string, evidence?: FaultEvidence) => Promise<boolean>;
   onRefund: (note: string) => Promise<boolean>;
   /** Only an Admin records refunds (Finance H10); the server refuses Staff as well. */
   isAdmin?: boolean;
   onPropose: (basedOnTermsNo: number, input: ProposalInput) => Promise<boolean>;
-  onApprove: (termsNo: number) => Promise<boolean>;
+  onApprove: (termsNo: number, buyerConfirmationNote: string) => Promise<boolean>;
 }) {
   const [cancelling, setCancelling] = useState(false);
+  const [storeCancelling, setStoreCancelling] = useState(false);
+  const [confirmingBuyer, setConfirmingBuyer] = useState(false);
+  const [completing, setCompleting] = useState(false);
   const [askingCourier, setAskingCourier] = useState(false);
   const [failing, setFailing] = useState(false);
   const [refunding, setRefunding] = useState(false);
@@ -103,7 +109,20 @@ export default function OrderDetail({
   // The prompt closes by itself once the Order can no longer be cancelled (changed meanwhile).
   const showCancelDialog = cancelling && order.canCancel;
   const showFailDialog = failing && order.canFailDelivery;
+  const showStoreCancelDialog = storeCancelling && order.canStoreCancel === true;
+  const showBuyerConfirmDialog = confirmingBuyer && order.needsBuyerConfirmation === true;
+  const showCompleteDialog = completing && order.status === "DELIVERING";
   const refundDue = order.online?.refundDue === true;
+  // What the gateway received (payment.amount); the order total only if an older server does not send it.
+  const refundAmount = order.online?.paidAmount ?? order.total;
+  const codDue = order.paymentMethod === "COD" && order.total > 0;
+  function startAdvance() {
+    if (order!.needsCourier) setAskingCourier(true);
+    else if (order!.needsBuyerConfirmation) setConfirmingBuyer(true);
+    else if (order!.status === "DELIVERING") setCompleting(true);
+    else void onAdvance();
+  }
+  const dialogOpen = showCancelDialog || showFailDialog || askingCourier || showStoreCancelDialog || showBuyerConfirmDialog || showCompleteDialog;
   // Closes by itself once the refund is recorded (the order no longer owes it).
   const showRefundDialog = refunding && isAdmin && refundDue;
   const failure = order.status === "FAILED_DELIVERY"
@@ -128,15 +147,16 @@ export default function OrderDetail({
         </p>
         <p className="mt-1 break-all font-mono text-xs text-text-muted">{order.id}</p>
       </div>
-      {(order.canCancel || order.canFailDelivery || order.nextStatus) && <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      {(order.canCancel || order.canStoreCancel || order.canFailDelivery || order.nextStatus) && <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {order.canFailDelivery && <Button type="button" disabled={saving} onClick={() => setFailing(true)} className="min-h-11 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Giao không thành công</Button>}
         {order.canCancel && <Button type="button" disabled={saving} onClick={() => setCancelling(true)} className="min-h-11 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Hủy đơn</Button>}
-        {order.nextStatus && <Button type="button" disabled={saving} onClick={() => { if (order.needsCourier) setAskingCourier(true); else void onAdvance(); }} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">{saving && !showCancelDialog && !showFailDialog && !askingCourier ? "Đang cập nhật…" : ADVANCE_LABELS[order.status] ?? "Chuyển bước tiếp theo"}</Button>}
+        {order.canStoreCancel && <Button type="button" disabled={saving} onClick={() => setStoreCancelling(true)} className="min-h-11 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Hủy do cửa hàng không thể hoàn thành</Button>}
+        {order.nextStatus && <Button type="button" disabled={saving} onClick={startAdvance} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">{saving && !dialogOpen ? "Đang cập nhật…" : ADVANCE_LABELS[order.status] ?? "Chuyển bước tiếp theo"}</Button>}
       </div>}
     </div>
 
     {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-    <FeedbackToast feedback={showCancelDialog || showFailDialog ? null : feedback} />
+    <FeedbackToast feedback={dialogOpen ? null : feedback} />
 
     {cancellation && <CancellationBlock entry={cancellation} order={order} viewerId={viewerId} nameOf={nameOf} />}
     {failure && <FailedDeliveryBlock entry={failure} order={order} viewerId={viewerId} nameOf={nameOf} />}
@@ -189,14 +209,14 @@ export default function OrderDetail({
             <Field label="Điện thoại">{order.address.recipientPhone}</Field>
             <Field label="Địa chỉ">{order.address.deliveryAddress}</Field>
             <Field label="Thời gian mong muốn">{order.deliveryWishText ?? "Không chọn"}</Field>
-            {order.courierReference && <Field label="Người giao (thu hộ)">{order.courierName} · {order.courierReference}</Field>}
+            {order.courierReference && <Field label="Đơn vị giao · Mã vận đơn">{order.courierName} · {order.courierReference}</Field>}
             {order.ghn.orderCode
               ? <>
                 <Field label="Mã vận đơn GHN">{order.ghn.orderCode}</Field>
                 {order.ghn.fee !== null && <Field label="Phí GHN (cửa hàng trả)">{formatMoney(order.ghn.fee)}</Field>}
                 {order.ghn.expectedDeliveryAt && <Field label="GHN dự kiến giao">{formatShopDateTime(order.ghn.expectedDeliveryAt)}</Field>}
               </>
-              : order.ghn.hasArea && order.status === "READY" && <Field label="Vận chuyển">Đơn GHN sẽ được tạo khi bắt đầu giao</Field>}
+              : order.status === "READY" && <Field label="Vận chuyển">Nhập mã vận đơn và tên đơn vị giao khi bắt đầu giao</Field>}
             {order.customerNote && <Field label="Ghi chú khách hàng"><span className="whitespace-pre-wrap">{order.customerNote}</span></Field>}
           </dl>
         </Card>
@@ -207,12 +227,20 @@ export default function OrderDetail({
             <Field label="Phương thức">{PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}</Field>
             <Field label="Trạng thái">{PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}{order.paidAt && <span className="text-text-muted"> · {formatShopDateTime(order.paidAt)}</span>}</Field>
             {order.online?.dueAt && <Field label="Hạn thanh toán">{formatShopDateTime(order.online.dueAt)}</Field>}
+            {/* Paid is not call-confirmed: the shop still calls the buyer before preparing (plan 29 Nov §0). */}
+            <Field label="Gọi xác nhận người đặt">
+              {order.buyerConfirmedAt
+                ? <>Đã xác nhận<span className="text-text-muted"> · {formatShopDateTime(order.buyerConfirmedAt)} · {order.buyerConfirmedBy === viewerId ? "Bạn" : nameOf(order.buyerConfirmedBy ?? "", "") || "Cửa hàng"}</span></>
+                : order.needsBuyerConfirmation
+                  ? <span className="font-semibold text-amber-800">Chưa xác nhận — gọi người đặt trước khi chuẩn bị</span>
+                  : <span className="text-text-muted">Không có bản ghi (đơn trước quy tắc gọi xác nhận hoặc chưa tới bước)</span>}
+            </Field>
             {order.voucherCode && <Field label={`Voucher ${order.voucherCode}`}>−{formatMoney(order.voucherDiscountAmount ?? 0)}</Field>}
           </dl>
           {refundDue && <div className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-            <p className="font-semibold">Cần hoàn tiền {formatMoney(order.total)} (mô phỏng)</p>
+            <p className="font-semibold">Cần hoàn tiền {formatMoney(refundAmount)} (mô phỏng)</p>
             {isAdmin
-              ? <Button type="button" disabled={saving} onClick={() => setRefunding(true)} className="mt-2 min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">Hoàn tiền (mô phỏng)</Button>
+              ? <Button type="button" disabled={saving} onClick={() => setRefunding(true)} className="mt-2 min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">Hoàn tiền</Button>
               : <p className="mt-1 text-xs">Chỉ Quản trị viên ghi nhận hoàn tiền.</p>}
           </div>}
         </Card>
@@ -222,16 +250,34 @@ export default function OrderDetail({
       </div>
     </div>
 
-    {askingCourier && order.needsCourier && <CourierDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setAskingCourier(false)} onSubmit={onAdvance} />}
+    {askingCourier && order.needsCourier && <CourierDialog saving={saving} codDue={codDue} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setAskingCourier(false)} onSubmit={onAdvance} />}
 
     {showFailDialog && <FailDeliveryDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""}
       paidOnline={order.paymentMethod === "ONLINE" && order.paymentStatus === "SUCCESS" && order.total > 0}
+      codDue={codDue}
       voucherCode={order.voucherCode}
       onClose={() => setFailing(false)} onSubmit={onFailDelivery} />}
 
-    {showRefundDialog && <RefundDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} amount={order.total} onClose={() => setRefunding(false)} onRefund={onRefund} />}
+    {showRefundDialog && <RefundDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} amount={refundAmount} onClose={() => setRefunding(false)} onRefund={onRefund} />}
 
     {showCancelDialog &&<CancelOrderDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""} onClose={() => setCancelling(false)} onCancel={onCancel} />}
+
+    {showStoreCancelDialog && <StoreCancelDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""}
+      paidOnline={order.paymentMethod === "ONLINE" && order.paymentStatus === "SUCCESS" && order.total > 0}
+      voucherCode={order.voucherCode}
+      onClose={() => setStoreCancelling(false)} onSubmit={onStoreCancel} />}
+
+    {showBuyerConfirmDialog && <BuyerConfirmDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""}
+      buyer={buyer.data} recipientPhone={order.address.recipientPhone}
+      paid={order.paymentStatus === "SUCCESS" && order.total > 0}
+      onClose={() => setConfirmingBuyer(false)}
+      onSubmit={(note) => onAdvance({ buyerConfirmed: true, buyerConfirmationNote: note || undefined })} />}
+
+    {showCompleteDialog && <CompleteDialog saving={saving} error={feedback?.kind === "error" ? feedback.text : ""}
+      codAmount={codDue && order.paymentStatus === "PENDING" ? order.total : null}
+      ghnStatus={order.ghn.orderCode ? order.ghn.status ?? null : null}
+      onClose={() => setCompleting(false)}
+      onSubmit={(ghnReconciled) => onAdvance(ghnReconciled ? { ghnReconciled: true } : undefined)} />}
   </div>;
 }
 
@@ -251,7 +297,7 @@ type StaffNameOf = ReturnType<typeof useStaffNames>;
 
 /** U4: who cancelled, when, from which status, and the reason in full. */
 function CancellationBlock({ entry, order, viewerId, nameOf }: { entry: HistoryEntry; order: ManagementOrder; viewerId: string | undefined; nameOf: StaffNameOf }) {
-  return <section aria-labelledby="order-cancellation-heading" className="rounded-xl border border-red-200 bg-red-50/60 p-4 sm:p-5">
+  return <section aria-labelledby="order-cancellation-heading" className="rounded-xl border border-red-200 border-l-4 border-l-red-700 bg-white p-4 shadow-sm sm:p-5">
     <h3 id="order-cancellation-heading" className="font-serif text-lg font-semibold text-red-800">Đơn hàng đã bị hủy</h3>
     <dl className="mt-3 grid gap-3 sm:grid-cols-3">
       <Field label="Người hủy"><strong>{actorOf(entry, order, viewerId, nameOf).long}</strong></Field>
@@ -266,7 +312,7 @@ function CancellationBlock({ entry, order, viewerId, nameOf }: { entry: HistoryE
 /** Who recorded the failed delivery, when, and the reason with any note (BR-STATUS-11). */
 function FailedDeliveryBlock({ entry, order, viewerId, nameOf }: { entry: HistoryEntry; order: ManagementOrder; viewerId: string | undefined; nameOf: StaffNameOf }) {
   const reason = FAILED_DELIVERY_REASONS.find((option) => option.value === order.failedDeliveryReason);
-  return <section aria-labelledby="order-failure-heading" className="rounded-xl border border-red-200 bg-red-50/60 p-4 sm:p-5">
+  return <section aria-labelledby="order-failure-heading" className="rounded-xl border border-red-200 border-l-4 border-l-red-700 bg-white p-4 shadow-sm sm:p-5">
     <h3 id="order-failure-heading" className="font-serif text-lg font-semibold text-red-800">Giao hàng không thành công</h3>
     <dl className="mt-3 grid gap-3 sm:grid-cols-3">
       <Field label="Người ghi nhận"><strong>{actorOf(entry, order, viewerId, nameOf).long}</strong></Field>
@@ -281,43 +327,51 @@ function FailedDeliveryBlock({ entry, order, viewerId, nameOf }: { entry: Histor
 
 /**
  * What a reason does to the customer, so staff see it before confirming (BR-PEN-07, BR-STATUS-06,
- * BR-VOU-10; decision record 2026-11-28). The server applies the same rules.
+ * BR-VOU-10; decision records 2026-11-28 and 2026-11-29). The server applies the same rules: only COD
+ * with cash still due adds points for a customer fault.
  */
-function failureConsequences(customerFault: boolean, paidOnline: boolean, voucherCode: string | null): string[] {
+function failureConsequences(customerFault: boolean, paidOnline: boolean, codDue: boolean, voucherCode: string | null): string[] {
   if (customerFault) {
     return [
-      "Khách hàng bị cộng 6 điểm phạt.",
+      codDue ? "Khách hàng bị cộng 6 điểm phạt (đơn COD còn tiền phải thu)." : "Không cộng điểm phạt: đơn đã thanh toán trước hoặc không có tiền phải thu.",
       ...(paidOnline ? ["Không hoàn tiền đơn đã thanh toán trực tuyến."] : []),
       ...(voucherCode ? [`Không trả lại lượt dùng mã ${voucherCode}.`] : []),
     ];
   }
   return [
     "Không cộng điểm phạt cho khách.",
-    ...(paidOnline ? ["Đơn được đưa vào danh sách Cần hoàn tiền; Quản trị viên ghi nhận hoàn toàn bộ (mô phỏng)."] : []),
+    ...(paidOnline ? ["Đơn được đưa vào danh sách Cần hoàn tiền; Quản trị viên ghi nhận hoàn toàn bộ."] : []),
     ...(voucherCode ? [`Trả lại lượt dùng mã ${voucherCode} cho khách.`] : []),
   ];
 }
 
 /** Delivering → Failed Delivery: one reason from the fixed list, plus an optional note. */
-function FailDeliveryDialog({ saving, error, paidOnline, voucherCode, onClose, onSubmit }: {
+function FailDeliveryDialog({ saving, error, paidOnline, codDue, voucherCode, onClose, onSubmit }: {
   saving: boolean;
   error: string;
   /** Paid through the simulated gateway: the reason decides whether the money is refunded. */
   paidOnline: boolean;
+  /** COD with cash still due: the only case where a customer fault adds points. */
+  codDue: boolean;
   voucherCode: string | null;
   onClose: () => void;
-  onSubmit: (reason: FailedDeliveryReason, note: string) => Promise<boolean>;
+  onSubmit: (reason: FailedDeliveryReason, note: string, evidence?: FaultEvidence) => Promise<boolean>;
 }) {
   const [reason, setReason] = useState<FailedDeliveryReason | "">("");
   const chosen = FAILED_DELIVERY_REASONS.find((option) => option.value === reason);
   const [note, setNote] = useState("");
+  const [buyerContact, setBuyerContact] = useState("");
+  const [basis, setBasis] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  // A customer-fault conclusion needs the buyer contact and its basis; otherwise the order stays Delivering.
+  const evidenceMissing = chosen?.customerFault === true && (!buyerContact.trim() || !basis.trim());
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!reason) return;
+    if (!reason || evidenceMissing) return;
     setSubmitted(true);
-    if (await onSubmit(reason, note.trim())) onClose();
+    const evidence = chosen?.customerFault ? { buyerContact: buyerContact.trim(), basis: basis.trim() } : undefined;
+    if (await onSubmit(reason, note.trim(), evidence)) onClose();
   }
 
   return <ModalDialog
@@ -325,7 +379,7 @@ function FailDeliveryDialog({ saving, error, paidOnline, voucherCode, onClose, o
     onClose={() => { if (!saving) onClose(); }}
     footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <Button type="button" disabled={saving} onClick={onClose} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Quay lại</Button>
-      <Button type="submit" form="fail-delivery-form" disabled={saving || !reason} className="min-h-11 rounded-lg bg-red-700 px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang lưu…" : "Xác nhận giao không thành công"}</Button>
+      <Button type="submit" form="fail-delivery-form" disabled={saving || !reason || evidenceMissing} className="min-h-11 rounded-lg bg-red-700 px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang lưu…" : "Xác nhận giao không thành công"}</Button>
     </div>}
   >
     <form id="fail-delivery-form" onSubmit={(event) => void submit(event)} className="space-y-3">
@@ -336,14 +390,23 @@ function FailDeliveryDialog({ saving, error, paidOnline, voucherCode, onClose, o
         {FAILED_DELIVERY_REASONS.map((option) => <label key={option.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-neutral-border px-3 text-sm has-[:checked]:border-red-300 has-[:checked]:bg-red-50/60">
           <input type="radio" name="reason" value={option.value} checked={reason === option.value} onChange={() => setReason(option.value)} />
           <span className="flex-1">{option.label}</span>
-          <span className={`text-xs font-semibold ${option.customerFault ? "text-red-700" : "text-text-muted"}`}>{option.customerFault ? "Lỗi khách: +6 điểm" : "Lỗi cửa hàng/vận chuyển: không phạt"}</span>
+          <span className={`text-xs font-semibold ${option.customerFault ? "text-red-700" : "text-text-muted"}`}>{option.customerFault ? (codDue ? "Lỗi khách: +6 điểm" : "Lỗi khách: không cộng điểm (đã trả trước/0 ₫)") : "Lỗi cửa hàng/vận chuyển: không phạt"}</span>
         </label>)}
       </fieldset>
       {chosen && <div role="status" className={`rounded-lg px-4 py-3 text-sm ${chosen.customerFault ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-900"}`}>
         <p className="font-semibold">Khi xác nhận lý do này:</p>
         <ul className="mt-1 list-disc pl-5">
-          {failureConsequences(chosen.customerFault, paidOnline, voucherCode).map((line) => <li key={line}>{line}</li>)}
+          {failureConsequences(chosen.customerFault, paidOnline, codDue, voucherCode).map((line) => <li key={line}>{line}</li>)}
         </ul>
+      </div>}
+      {chosen?.customerFault && <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+        <p className="text-sm text-amber-900">Kết luận lỗi khách cần liên hệ <strong>người đặt</strong> (người đặt có thể khác người nhận quà). Người nhận quà lỡ một cuộc gọi chưa đủ làm căn cứ. Nếu chưa đủ căn cứ, hãy đóng hộp này: đơn vẫn ở trạng thái Đang giao.</p>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Diễn biến liên hệ người đặt (bắt buộc)
+          <textarea required rows={3} maxLength={1000} value={buyerContact} onChange={(event) => setBuyerContact(event.target.value)} placeholder="Ví dụ: 10:05 gọi người đặt 09xx, đã nghe máy, xác nhận người nhận từ chối" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Căn cứ kết luận lỗi do khách (bắt buộc)
+          <textarea required rows={2} maxLength={1000} value={basis} onChange={(event) => setBasis(event.target.value)} placeholder="Ví dụ: người đặt xác nhận qua điện thoại; GHN ghi nhận người nhận từ chối" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
+        </label>
       </div>}
       <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Ghi chú (không bắt buộc)
         <textarea rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ví dụ: gọi 3 lần không nghe máy" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
@@ -370,7 +433,7 @@ function RefundDialog({ saving, error, amount, onClose, onRefund }: {
   }
 
   return <ModalDialog
-    title="Hoàn tiền (mô phỏng)"
+    title="Hoàn tiền"
     onClose={() => { if (!saving) onClose(); }}
     footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <Button type="button" disabled={saving} onClick={onClose} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Quay lại</Button>
@@ -378,7 +441,7 @@ function RefundDialog({ saving, error, amount, onClose, onRefund }: {
     </div>}
   >
     <form id="refund-order-form" onSubmit={(event) => void submit(event)} className="space-y-3">
-      <p className="text-sm text-text-muted">Ghi nhận hoàn toàn bộ {formatMoney(amount)} cho khách. Đây chỉ là hoàn tiền mô phỏng, không có tiền thật chuyển đi, và không thể ghi nhận lần hai.</p>
+      <p className="text-sm text-text-muted">Ghi nhận hoàn toàn bộ {formatMoney(amount)} khách đã thanh toán trực tuyến. Thanh toán và hoàn tiền là mô phỏng: hệ thống không chuyển tiền thật, chỉ ghi sổ hoàn tiền.</p>
       {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Ghi chú (không bắt buộc)
         <textarea rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
@@ -445,16 +508,166 @@ function CancelOrderDialog({ saving, error, onClose, onCancel }: {
       <p className="text-sm text-text-secondary">{initiator === "customer" ? "Lưu yêu cầu hủy từ khách hàng vào lịch sử. Hủy đơn COD trước khi chuẩn bị không cộng điểm phạt." : "Cửa hàng hủy không cộng điểm phạt cho khách."}</p>
       {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Lý do hủy đơn
-        <textarea ref={noteRef} required rows={5} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Nhập lý do hủy đơn…" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
+        <textarea ref={noteRef} required rows={5} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Nhập lý do hủy đơn…" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
       </label>
     </form>
   </ModalDialog>;
 }
 
-/** BR-PAY-13: who carries the COD cash. Asked when a COD order with something to collect goes out. */
-function CourierDialog({ saving, error, onClose, onSubmit }: {
+/**
+ * "Hủy do cửa hàng không thể hoàn thành" (plan 29 Nov §2): Preparing or Ready, before handover. The
+ * reason is required and goes into the history the customer reads.
+ */
+function StoreCancelDialog({ saving, error, paidOnline, voucherCode, onClose, onSubmit }: {
   saving: boolean;
   error: string;
+  paidOnline: boolean;
+  voucherCode: string | null;
+  onClose: () => void;
+  onSubmit: (reason: string) => Promise<boolean>;
+}) {
+  const [reason, setReason] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reason.trim()) return;
+    setSubmitted(true);
+    if (await onSubmit(reason.trim())) onClose();
+  }
+
+  return <ModalDialog
+    title="Hủy do cửa hàng không thể hoàn thành"
+    onClose={() => { if (!saving) onClose(); }}
+    footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <Button type="button" disabled={saving} onClick={onClose} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Quay lại</Button>
+      <Button type="submit" form="store-cancel-form" disabled={saving || !reason.trim()} className="min-h-11 rounded-lg bg-red-700 px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang hủy…" : "Xác nhận hủy"}</Button>
+    </div>}
+  >
+    <form id="store-cancel-form" onSubmit={(event) => void submit(event)} className="space-y-3">
+      <p className="text-sm text-text-muted">Chỉ dùng khi cửa hàng không thể hoàn thành đơn đã bắt đầu chuẩn bị, trước khi bàn giao vận chuyển. Thiếu hàng trước khi làm thì giữ đơn và nhập lô; đổi mẫu hay dời lịch cần khách đồng ý.</p>
+      <ul className="list-disc pl-5 text-sm text-text-secondary">
+        <li>Nguyên liệu đã xuất kho không được trả lại kho; cửa hàng chịu chi phí.</li>
+        <li>Không cộng điểm phạt cho khách.</li>
+        {voucherCode && <li>Trả lại lượt dùng mã {voucherCode} cho khách.</li>}
+        <li>{paidOnline ? "Đơn chuyển sang Chờ hoàn tiền; Quản trị viên ghi nhận hoàn toàn bộ số tiền đã thanh toán (mô phỏng)." : "Đơn chuyển sang Đã hủy; không có tiền phải hoàn."}</li>
+        <li>Đơn chưa bàn giao nên chưa có mã vận đơn; nếu đã gọi đơn vị giao đến lấy hàng, hãy báo họ hủy chuyến trước khi hủy đơn.</li>
+      </ul>
+      {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Lý do (bắt buộc, khách hàng thấy được)
+        <textarea required rows={4} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ví dụ: hoa hỏng khi làm, không mua bù kịp" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
+      </label>
+    </form>
+  </ModalDialog>;
+}
+
+/**
+ * Start Preparing takes the stock, so staff first call the buyer, not a gift's recipient, and record
+ * that the buyer confirmed (plan 29 Nov §0). No answer: close the dialog, the order waits.
+ */
+function BuyerConfirmDialog({ saving, error, buyer, recipientPhone, paid, onClose, onSubmit }: {
+  saving: boolean;
+  error: string;
+  buyer: BuyerContact | undefined;
+  recipientPhone: string;
+  /** Already paid online: paid is not the same as call-confirmed. */
+  paid: boolean;
+  onClose: () => void;
+  onSubmit: (note: string) => Promise<boolean>;
+}) {
+  const [confirmed, setConfirmed] = useState(false);
+  const [note, setNote] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!confirmed) return;
+    setSubmitted(true);
+    if (await onSubmit(note.trim())) onClose();
+  }
+
+  return <ModalDialog
+    title="Gọi xác nhận người đặt"
+    onClose={() => { if (!saving) onClose(); }}
+    footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <Button type="button" disabled={saving} onClick={onClose} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Chưa xác nhận được — giữ đơn</Button>
+      <Button type="submit" form="buyer-confirm-form" disabled={saving || !confirmed} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang cập nhật…" : "Xác nhận & bắt đầu chuẩn bị"}</Button>
+    </div>}
+  >
+    <form id="buyer-confirm-form" onSubmit={(event) => void submit(event)} className="space-y-3">
+      <p className="text-sm text-text-muted">Gọi <strong>người đặt</strong>, không phải người nhận quà. Bắt đầu chuẩn bị sẽ xuất kho nguyên liệu. Nếu người đặt chưa nghe máy, giữ đơn và gọi lại; chưa xuất kho và không cộng điểm phạt.{paid && " Đơn đã thanh toán trực tuyến nhưng vẫn cần gọi xác nhận."}</p>
+      <dl className="grid gap-2 rounded-lg bg-neutral-canvas/60 p-3 text-sm sm:grid-cols-2">
+        <div><dt className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Người đặt</dt><dd>{buyer ? <>{buyer.name} · {buyer.phone ? <a href={`tel:${buyer.phone}`} className="font-semibold text-primary-deep underline">{buyer.phone}</a> : <span className="text-amber-800">chưa có số — gửi email {buyer.email} xin số rồi gọi (email xin số chưa phải là xác nhận)</span>}</> : "Đang tải…"}</dd></div>
+        <div><dt className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Số người nhận (không dùng để xác nhận)</dt><dd>{recipientPhone}</dd></div>
+      </dl>
+      {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-neutral-border px-3 text-sm">
+        <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+        <span>Người đặt đã xác nhận đơn này (sản phẩm, địa chỉ, thời gian giao)</span>
+      </label>
+      <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Ghi chú cuộc gọi (không bắt buộc)
+        <textarea rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ví dụ: gọi 09xx lúc 9:10, khách xác nhận" className="resize-y rounded-lg border border-neutral-border bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-primary" />
+      </label>
+    </form>
+  </ModalDialog>;
+}
+
+/**
+ * Delivering → Completed is staff's statement that the flowers were delivered and, for COD, that the
+ * recipient paid the courier in full. If GHN reported something else, staff reconcile first.
+ */
+function CompleteDialog({ saving, error, codAmount, ghnStatus, onClose, onSubmit }: {
+  saving: boolean;
+  error: string;
+  /** COD cash the recipient paid at the door; null when nothing was due. */
+  codAmount: number | null;
+  /** GHN's latest report when the order has a GHN shipment. */
+  ghnStatus: string | null;
+  onClose: () => void;
+  onSubmit: (ghnReconciled: boolean) => Promise<boolean>;
+}) {
+  const conflict = ghnStatus !== null && ghnStatus !== "delivered";
+  const [reconciled, setReconciled] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (conflict && !reconciled) return;
+    setSubmitted(true);
+    if (await onSubmit(conflict && reconciled)) onClose();
+  }
+
+  return <ModalDialog
+    title="Hoàn tất đơn hàng"
+    onClose={() => { if (!saving) onClose(); }}
+    footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <Button type="button" disabled={saving} onClick={onClose} className="min-h-11 rounded-lg border border-neutral-border px-4 text-sm font-semibold text-text-secondary">Quay lại</Button>
+      <Button type="submit" form="complete-order-form" disabled={saving || (conflict && !reconciled)} className="min-h-11 rounded-lg bg-primary px-5 text-sm font-bold text-white disabled:opacity-50">{saving ? "Đang cập nhật…" : "Xác nhận đã giao"}</Button>
+    </div>}
+  >
+    <form id="complete-order-form" onSubmit={(event) => void submit(event)} className="space-y-3">
+      <p className="text-sm text-text-secondary">
+        Bạn đang xác nhận hoa đã được giao tới người nhận
+        {codAmount !== null && <> và người nhận đã trả đủ <strong>{formatMoney(codAmount)}</strong> cho người giao</>}.
+        Hệ thống không tự hoàn tất đơn theo thông báo của GHN.
+      </p>
+      {conflict && <div className="space-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        <p>GHN báo trạng thái gần nhất là <strong>{ghnStatus}</strong>, chưa phải “đã giao”. Hãy đối chiếu với GHN (mã vận đơn, người nhận) trước khi hoàn tất.</p>
+        <label className="flex cursor-pointer items-center gap-3">
+          <input type="checkbox" checked={reconciled} onChange={(event) => setReconciled(event.target.checked)} />
+          <span>Tôi đã đối chiếu với GHN và xác nhận đơn đã giao</span>
+        </label>
+      </div>}
+      {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+    </form>
+  </ModalDialog>;
+}
+
+/** Asked at every handover (no GHN booking since 30 Nov 2026); for COD the carrier owes the shop the cash (BR-PAY-13). */
+function CourierDialog({ saving, error, codDue, onClose, onSubmit }: {
+  saving: boolean;
+  error: string;
+  codDue: boolean;
   onClose: () => void;
   onSubmit: (courier: CourierInput) => Promise<boolean>;
 }) {
@@ -480,13 +693,15 @@ function CourierDialog({ saving, error, onClose, onSubmit }: {
     </div>}
   >
     <form id="courier-form" onSubmit={(event) => void submit(event)} className="space-y-3">
-      <p className="text-sm text-text-muted">Đơn COD: người giao sẽ thu tiền của khách và nộp lại cho cửa hàng. Ghi rõ ai giao để đối soát.</p>
+      <p className="text-sm text-text-muted">{codDue
+        ? "Đơn COD: đơn vị giao sẽ thu tiền của khách và nộp lại cho cửa hàng. Ghi rõ mã vận đơn và đơn vị giao để đối soát."
+        : "Ghi mã vận đơn và tên đơn vị giao để theo dõi đơn."}</p>
       {submitted && error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-      <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Mã người/đơn vị giao
+      <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Mã vận đơn
         <input required maxLength={50} value={courierReference} onChange={(event) => setReference(event.target.value)} placeholder="VD: GHN-01" className={inputClass} />
       </label>
-      <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Tên người/đơn vị giao
-        <input required maxLength={100} value={courierName} onChange={(event) => setName(event.target.value)} placeholder="VD: Nguyễn Văn A" className={inputClass} />
+      <label className="flex flex-col gap-1 text-xs font-semibold text-text-secondary">Tên đơn vị giao
+        <input required maxLength={100} value={courierName} onChange={(event) => setName(event.target.value)} placeholder="VD: Giao Hàng Nhanh, Ahamove" className={inputClass} />
       </label>
     </form>
   </ModalDialog>;
