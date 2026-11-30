@@ -36,7 +36,16 @@ export function googleLoginError(code: string | null): string | null {
 /** After five wrong passwords the backend refuses sign-in for a while; say how long. */
 export async function login(email: string, password: string): Promise<void> {
   try {
-    await api<void>("/api/auth/login", { method: "POST", body: { email: email.trim(), password } });
+    await api<void>("/api/auth/login", {
+      method: "POST",
+      body: { email: email.trim(), password },
+      errors: {
+        codes: {
+          ACCOUNT_BLOCKED: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ cửa hàng.",
+          ACCOUNT_NOT_VERIFIED: "Email này chưa được xác minh. Hãy nhập mã xác thực hoặc bấm Gửi lại mã.",
+        },
+      },
+    });
   } catch (cause) {
     const error = asApiError(cause);
     if (error.code === "LOGIN_THROTTLED" && error.retryAfterSeconds > 0) {

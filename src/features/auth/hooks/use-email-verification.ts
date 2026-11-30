@@ -19,10 +19,15 @@ export function useEmailVerification() {
   const [code, setCode] = useState("");
   const [resendSeconds, startResendCountdown] = useCountdown(RESEND_SECONDS);
 
-  // The address comes from ?email=…, which only exists in the browser.
+  // The address comes from ?email=…, which only exists in the browser. After a sign-in refused as
+  // unverified (?unverified=1) no code was just sent, so "Gửi lại mã" is available at once.
   useEffect(() => {
-    Promise.resolve().then(() => setEmail(new URLSearchParams(window.location.search).get("email") ?? ""));
-  }, []);
+    const params = new URLSearchParams(window.location.search);
+    Promise.resolve().then(() => {
+      setEmail(params.get("email") ?? "");
+      if (params.get("unverified") === "1") startResendCountdown(0);
+    });
+  }, [startResendCountdown]);
 
   function verify() {
     if (code.length !== 6 || !email) return setError("Vui lòng nhập đủ sáu chữ số.");

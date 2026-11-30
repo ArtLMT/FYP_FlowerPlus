@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import { useFeedbackToast } from "@/lib/hooks/use-feedback-toast";
 import { googleLoginError, login, register } from "@/lib/services/auth";
+import { ApiError } from "@/lib/api/errors";
 import { useCart } from "@/features/cart/cart-provider";
 import { nextFromUrl, rememberReturn, takeReturn } from "@/features/auth/return-after-login";
 
@@ -38,8 +39,20 @@ export function useLoginForm() {
     setError(null);
   }
 
+  /** The verification page for this address, keeping ?next=; `unverified` lets it resend at once. */
+  function otpPage(unverified = false) {
+    const next = nextFromUrl();
+    return `/login/otp?email=${encodeURIComponent(email.trim())}${unverified ? "&unverified=1" : ""}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
+  }
+
   const submitLogin = () => run(async () => {
-    await login(email, password);
+    try {
+      await login(email, password);
+    } catch (cause) {
+      // A registered but unverified account finishes signing up on the code page.
+      if (cause instanceof ApiError && cause.is("ACCOUNT_NOT_VERIFIED")) router.push(otpPage(true));
+      throw cause;
+    }
     takeReturn(); // a Google attempt abandoned earlier must not redirect a later visit to "/"
     await refreshCart();
     router.replace(pageAfterLogin());
@@ -51,8 +64,7 @@ export function useLoginForm() {
     if (!agreed) return setError("Vui lòng đồng ý với điều khoản và chính sách bảo mật.");
     return run(async () => {
       await register(fullName, email, password);
-      const next = nextFromUrl();
-      router.push(`/login/otp?email=${encodeURIComponent(email.trim())}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+      router.push(otpPage());
     });
   }
 
