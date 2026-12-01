@@ -11,8 +11,6 @@ import { formatVND } from "@/lib/utils";
  *
  * Shows the Order exactly as the server created it (POST /api/orders response): its id, initial
  * status, delivery date and slot, note, address snapshot and the prices it fixed.
- *
- * TODO(logic): link to an order-tracking screen once customer order history exists.
  */
 export default function DonePage() {
   const order = usePlacedOrder();

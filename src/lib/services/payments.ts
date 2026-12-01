@@ -29,9 +29,6 @@ const errors: ErrorMessages = {
 export const startPaymentAttempt = (orderId: string) =>
   api<PaymentAttempt>(path`/api/orders/${orderId}/payment-attempts`, { method: "POST", errors });
 
-export const getPaymentAttempt = (attemptId: string) =>
-  api<PaymentAttempt>(path`/api/payment-attempts/${attemptId}`, { errors });
-
 /** Stands in for the gateway's callback: the page's two buttons call this. */
 export const reportPaymentResult = (attemptId: string, result: "SUCCESS" | "FAILURE") =>
   api<PaymentAttempt>(path`/api/payment-simulator/attempts/${attemptId}/result`, {

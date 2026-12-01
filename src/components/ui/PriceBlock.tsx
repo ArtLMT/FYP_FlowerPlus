@@ -13,11 +13,11 @@ interface PriceBlockProps {
 }
 
 /**
- * PriceBlock — the price on product cards (decision 2026-11-13, layout B).
+ * PriceBlock — the price on product cards.
  *
  * On sale: the crossed-out old price with a small "-N%" badge on the first line, and the price
  * the customer pays, larger, on its own line below. Nothing sits beside the big price, so it
- * never runs past a phone-width card. Used in ProductCard and FeaturedCard.
+ * never runs past a phone-width card.
  */
 export default function PriceBlock({
   price,

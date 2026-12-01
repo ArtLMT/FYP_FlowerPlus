@@ -139,7 +139,7 @@ export async function getSaleItems(): Promise<FeaturedItem[]> {
 }
 
 /**
- * Purchase state; the product cards and the product page both use it. A PreOrder is never out of
+ * Purchase state for catalog data and the product page. A PreOrder is never out of
  * stock — the shop prepares its materials after confirming the order — but it is unavailable for new
  * orders while a recipe material is no longer used (`orderable` false, BR-PROD-12).
  */
