@@ -1,34 +1,40 @@
-# FlowerPlus frontend
+# FlowerPlus · Frontend
 
-Next.js storefront for the sibling `FlowerPlus` Spring Boot backend.
+A flower shop built with Next.js 16, React 19, TypeScript and Tailwind CSS 4. Customers can pick a ready-made arrangement or build a bouquet and see the price change with each stem. Staff use the same app to review orders, manage the catalog and track inventory.
 
-## Run locally (PowerShell)
+[Project walkthrough](https://artlmt.com/projects/flowerplus/) · [Spring Boot API](https://github.com/ArtLMT/FYP_FlowerPlus_Backend) · [Backend technical guides](https://github.com/ArtLMT/FYP_FlowerPlus_Backend/blob/main/docs/README.md)
 
-1. In `FlowerPlus`, copy `.env.example` to `.env` and fill in the database, JWT, OTP, initial Admin and GHN settings. Keep variable names at the start of each line. The SMTP defaults target local Mailpit. The assistant and Google sign-in require their own provider configuration when used. Then start PostgreSQL, Redis, and Mailpit:
+## Run locally
 
-   ```powershell
-   docker compose up -d
-   ```
+Use Node.js 22 and npm. The full shop also needs the [backend setup](https://github.com/ArtLMT/FYP_FlowerPlus_Backend#run-the-local-shop), including JDK 25 and Docker Compose. The repositories can live in separate directories.
 
-2. In a backend terminal, load that `.env` into the process and start Spring Boot:
+1. Start the backend with its development profile. Check that [the product API](http://localhost:8080/api/products?page=0&size=1) returns a JSON page.
+2. In a separate terminal, install the locked dependencies and start Next.js.
 
-   ```powershell
-   Get-Content .env | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*=' } | ForEach-Object { $pair = $_ -split '=', 2; [Environment]::SetEnvironmentVariable($pair[0], $pair[1], 'Process') }
-   .\mvnw.cmd spring-boot:run
-   ```
-
-   The backend listens at `http://localhost:8080`. Its `dev` profile uses the `flowerplus` database; backend tests use their own `flowerplus_test` database, so they never erase locally created data (ADR 0008).
-
-3. In `flowerplusfrontend`, start Next.js:
-
-   ```powershell
+   ```sh
+   git clone https://github.com/ArtLMT/FYP_FlowerPlus.git
+   cd FYP_FlowerPlus
    npm ci
    npm run dev
    ```
 
-   Open `http://localhost:3000`. Next.js forwards `/api/*` to `http://localhost:8080/api/*`, so browser requests and the backend's HttpOnly cookies share the frontend origin. If the backend uses a different address, set `FLOWERPLUS_API_ORIGIN` in `flowerplusfrontend/.env.local` and restart Next.js.
+3. Open [the shop](http://localhost:3000/shop) and check the sample photos. Try [the bouquet builder](http://localhost:3000/custom). Add a flower and remove it to check the price.
+4. Register at [Login](http://localhost:3000/login) and get the verification code from [Mailpit](http://localhost:8025). To explore [Admin](http://localhost:3000/admin), sign in with the account created by the backend.
 
-4. Register at `/login`. Open Mailpit at `http://localhost:8025` to read the verification code. After verification or login, `/account` loads the signed-in profile and `/account/info` manages addresses.
+**Local limits** — GHN staging credentials are needed for address lookup and delivery. Without them, browsing works but a new customer cannot finish checkout. Google sign-in and management chat require separate backend credentials. Online payments and refunds are simulated.
+
+## Connect to a different backend
+
+The default setup needs no frontend environment file. To change the API address, create `.env.local` at the root of this repository and restart Next.js. For a production build, set the values before running `npm run build`.
+
+```dotenv
+FLOWERPLUS_API_ORIGIN=http://localhost:8080
+NEXT_PUBLIC_FLOWERPLUS_API_ORIGIN=http://localhost:8080
+```
+
+- `FLOWERPLUS_API_ORIGIN` is the backend origin reachable from the Next.js server. The [API client](src/lib/api/client.ts) uses it for server requests. [Next.js rewrites](next.config.ts) forward browser requests for `/api/*`, `/media/*`, `/oauth2/*` and `/login/oauth2/*`.
+- `NEXT_PUBLIC_FLOWERPLUS_API_ORIGIN` sets the browser-visible origin for [Google sign-in](src/lib/services/auth.ts). For same-host OAuth through the proxy, use the public frontend origin and register its callback at `/login/oauth2/code/google`. Keep provider secrets in the backend.
+- Use origins without trailing slashes. If the frontend port changes, update `FRONTEND_BASE_URL`, `OAUTH2_REDIRECT_URI` and `OAUTH2_FAILURE_REDIRECT_URI` on the backend.
 
 ## Frontend structure
 
@@ -54,9 +60,9 @@ src/
     └── utils.ts         Formatting helpers (VND, dates, waits)
 ```
 
-### The three layers
+### How the UI is organized
 
-| Layer | Lives in | Does | Never does |
+| Layer | Lives in | Does | Keep out of this layer |
 | --- | --- | --- | --- |
 | **Service** | `lib/services/*.ts` | Calls the backend through `api()`, owns the request/response types, turns every failure into an `ApiError` whose `message` (and `fieldErrors` for forms) is ready to show, and shapes responses for the UI (e.g. a cart line's `problem`, a product's `availability`). | Touch React state or markup. |
 | **Hook** | `features/<domain>/hooks/*.ts` | Holds a screen's state, calls services, decides what happens after success or failure (reload a list, close a dialog, redirect). | Build error text or call `fetch`. |
@@ -72,36 +78,23 @@ src/
 
 For example, on `/admin` the Materials screen is `features/admin/MaterialManager.tsx` (markup only), its state lives in `features/admin/hooks/use-material-manager.ts`, and every request and message comes from `lib/services/materials.ts`.
 
-### Current API coverage
-
-The routes below use backend services. This describes the source integration, not a record of a passing deployment or manual acceptance run.
+### Connected features
 
 - `/admin` exposes role-specific sections. Staff and Admin manage Orders, Products, Sales, Vouchers, Categories, Arrangement types, Materials, Inventory and Stock transactions, with an Overview screen. Admin also has the sales report, Customer penalty review, Staff accounts and Address lookup. The management assistant panel calls the backend and requires a configured model provider.
 - `/account/info` reads the signed-in profile and manages the account's own addresses. Customers can also inspect penalty standing/history. `/account/orders` lists orders; details support the permitted cancellation, custom-order proposal and online-payment actions. `/account/vouchers` lists usable vouchers through `services/vouchers.ts`.
-- Login, registration, email verification/resend, forgot/reset password and the Staff set-up page (`/login/set-password`) use the Auth backend. Google sign-in is a link to the backend's OAuth flow and returns to the page the visitor came from.
+- Login, registration, email verification/resend, forgot/reset password and the Staff set-up page (`/login/set-password`) use the Auth backend. Google sign-in is a link to the backend's OAuth flow and uses the configured redirect after authentication.
 - Storefront product list/detail, sale showcase, custom builder (`/custom`), Cart, voucher preview and checkout use backend data. Standard checkout supports COD or simulated online payment; new custom requests use online payment. `/payment/[orderId]` is a simulator and moves no real money. Admin refund actions are simulated too.
-- `/account/notifications` uses `services/notifications.ts` for paging, marking notices read and marking all read. The shared notification provider polls the unread count every 60 seconds while watched by the UI; the bell and account menu expose this feature.
+- `/account/notifications` uses `services/notifications.ts` for paging, marking notices read and marking all read. The shared notification provider polls the unread count while watched by the UI; the bell and account menu expose this feature.
 
-### Verification
+## Verify changes
 
-```powershell
+```sh
 npm run lint
 node node_modules/typescript/bin/tsc --noEmit --incremental false
-npm run build
-```
-
-The production build script selects Webpack because Turbopack's CSS worker exited before its
-connection was established on the local Windows verification setup. No dependency versions were
-changed. Build and start production with:
-
-```powershell
 npm run build
 npm run start
 ```
 
-Development still uses the default Next.js dev bundler. This build choice avoids the observed
-Turbopack production failure; it does not claim to repair Turbopack itself.
+The [build script](package.json) uses Webpack. The layout loads Google fonts through [next/font](src/app/layout.tsx), so a clean build may need network access. Stop the dev server before starting the production server on the same port.
 
-The backend verification commands and technical references are described in the sibling project's [documentation](../FlowerPlus/docs/README.md). GHN, Google sign-in and model-provider behaviour require valid configuration and separate runtime checks.
-
-Shared theme tokens and typography are defined in `src/app/globals.css` and `src/app/layout.tsx`.
+If products are missing, compare [the proxied API](http://localhost:3000/api/products) with [the backend response](http://localhost:8080/api/products). If only the images fail, check the media rewrite and the backend product image directory.
